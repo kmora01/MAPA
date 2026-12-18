@@ -59,7 +59,7 @@ export function createDeck({ stage, viewport, slides, onChange, onEnter }) {
       gsap.to(o, { v: 100, duration: 32, ease: 'none', repeat: -1, repeatDelay: 2, onUpdate: () => { pct.textContent = Math.round(o.v); bar.style.width = o.v + '%'; ld.classList.toggle('hot', o.v > 80); } });
     });
     sl.querySelectorAll('[data-leaves]').forEach((l) => startLeaves(l, gsap));
-    sl.querySelectorAll('.floaty').forEach((f) => setTimeout(() => startFloat(f, gsap, f.classList.contains('seal-xl') ? 34 : 18), 1400));
+    sl.querySelectorAll('.floaty').forEach((f) => setTimeout(() => startFloat(f, gsap, f.classList.contains('seal-xl') ? 46 : 18), 1400));
     onEnter && onEnter(sl, slides[+sl.dataset.i]);
   }
   function fxOff(sl) {

@@ -115,7 +115,7 @@ const add = (s) => S.push(s);
 
 // 1 · Sello institucional con brisa
 add({ id: 'inicio', bg: 'w', title: 'Inicio', html: `<img class="flor flor-tl" data-m="flor1" src="${IMG}guayacan.webp" alt=""><img class="flor flor-br" data-m="flor2" src="${IMG}guayacan.webp" alt="">
-  ${leaves(26)}<img class="seal-xl floaty" data-m="seal" src="${IMG}sello-un.webp" alt="Sello Universidad del Norte">` });
+  ${leaves(26)}<img class="seal-xl floaty repel" data-m="seal" src="${IMG}sello-c.webp" alt="Sello Universidad del Norte">` });
 // 2 · Bienvenidos (cargando)
 add({ id: 'bienvenidos', bg: 'y', title: 'Bienvenidos', html: `${seal('seal-top')}
   <h1 class="welcome" data-m="title">BIENVENIDOS</h1><p class="welcome-sub" data-m="sub">Iniciamos en breve</p>
