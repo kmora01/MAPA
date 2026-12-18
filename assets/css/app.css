@@ -742,3 +742,34 @@ body.viewer .lv-tag { white-space: nowrap; }
 body.viewer #toast { top: calc(var(--vh-top, 0px) + 10px); bottom: auto; }
 body.v-land .vt-brand i { display: none; }
 body.v-land #vtop { padding-right: 8px; }
+/* futuro · GLADIATOR */
+.gl { display: grid; grid-template-columns: 560px 1fr; gap: 56px; align-items: center; margin-top: 10px; }
+.gl-hero { color: var(--w); }
+.gl-k { margin: 0; font: 700 22px var(--ff); letter-spacing: .2em; text-transform: uppercase; color: var(--s); }
+.gl-t { margin: 6px 0 18px; font: 900 104px/1 var(--ff); letter-spacing: .02em; background: linear-gradient(90deg, var(--y), var(--o)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.gl-n { margin: 0 0 26px; font: 800 64px/1 var(--ff); color: var(--w); }
+.gl-n small { display: block; margin-top: 6px; font: 600 22px var(--ff); color: var(--c); }
+.gl-q { margin: 0; padding-left: 22px; border-left: 6px solid var(--y); font: 500 28px/1.4 var(--ff); color: var(--c); }
+.gl-q b { color: var(--y); }
+.gl-data { display: flex; flex-direction: column; gap: 28px; }
+.gl-card { background: #1c1c1c; border: 1px solid #2e2e2e; border-radius: 26px; padding: 26px 34px 22px; }
+.gl-card h4 { margin: 0 0 16px; font: 800 28px var(--ff); color: var(--w); display: flex; justify-content: space-between; align-items: baseline; }
+.gl-card h4 small { font: 600 18px var(--ff); color: #9a9a9a; }
+.gl-row { display: grid; grid-template-columns: 130px 1fr 120px; align-items: center; gap: 18px; margin: 10px 0; }
+.gl-row span { font: 800 22px var(--ff); color: var(--c); }
+.gl-row b { font: 900 34px var(--ff); color: var(--w); text-align: right; }
+.gl-bar { height: 34px; border-radius: 17px; background: #2b2b2b; overflow: hidden; }
+.gl-bar i { display: block; height: 100%; width: 0; border-radius: 17px; transition: width 1.6s cubic-bezier(.2, .8, .2, 1) .9s; }
+.gl-bar.esc i { background: linear-gradient(90deg, var(--s), var(--y)); }
+.gl-bar.aha i { background: linear-gradient(90deg, var(--r), var(--o)); }
+.slide.is-active .gl-bar i { width: var(--w); }
+.gl-note { margin: 14px 0 0; text-align: center; font: 500 20px/1.4 var(--ff); color: #bdbdbd; }
+.gl-note b { color: var(--y); }
+.gl-next { display: flex; justify-content: center; gap: 22px; margin: 22px 0 70px; }
+.gl-next span { padding: 12px 24px; border-radius: 999px; border: 1px solid #3a3a3a; font: 500 19px var(--ff); color: #bdbdbd; }
+.gl-next b { color: var(--y); margin-right: 8px; }
+.bg-k .ref, .slide.light .ref { color: rgba(235, 223, 168, .75); }
+.gl { grid-template-columns: 600px 1fr; }
+.gl-t { font-size: 92px; white-space: nowrap; }
+.gl-k small { display: block; margin-top: 8px; letter-spacing: .04em; text-transform: none; font: 600 18px var(--ff); color: #9a9a9a; }
+.gl-next { margin: 26px 0 92px; }

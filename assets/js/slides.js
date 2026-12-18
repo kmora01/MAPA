@@ -496,13 +496,21 @@ add({ id: 'mensajes', bg: 'c', title: 'Mensajes para llevar', html: `${GRO}${lea
     ['6', 'FC, PAD y presión de pulso revelan el <b>fenotipo circulatorio</b>.'],
     ['7', 'Pico matutino, ARV y AASI: <b>contexto</b>, aún no metas.']
   ].map((b, i) => `<div class="bub b${i}"><span>${b[0]}</span><p>${b[1]}</p></div>`).join('')}</div>` });
-add({ id: 'futuro', bg: 'k', title: 'El futuro', html: `${stripe()}<h2 class="h-left light" data-m="h">¿QUÉ NOS ESPERA EN EL FUTURO?</h2>
-  <div class="ev-grid four fill">
-    <div class="evc"><b class="big">MASTER</b><p>Ensayo aleatorizado en <b>MUCH</b>: tratar guiado por consultorio o por MAPA. ${num(1240)} pacientes; desenlaces: masa ventricular y albuminuria.</p><small>Parati G, et al. BMJ Open. 2018;8:e021038 · NCT02804074</small></div>
-    <div class="evc"><b class="big">TIME</b><p>${num(21104)} hipertensos: tomar la medicación de noche o de mañana <b>no cambió</b> los eventos cardiovasculares en 5,2 años.</p><small>Mackenzie IS, et al. Lancet. 2022;400:1417–25</small></div>
-    <div class="evc"><b class="big">Fenotipos</b><p>Elegir el fármaco según el <b>fenotipo circulatorio</b> del MAPA: la hipótesis que falta probar en ensayos.</p><small>Aristizábal-Ocampo D, et al. J Hypertens. 2026;44:100–8</small></div>
-    <div class="evc"><b class="big">Sin brazalete</b><p>Relojes y dispositivos cuffless: aún <b>sin validación suficiente</b> para el diagnóstico según la ESH.</p><small>Mancia G, et al. 2023 ESH Guidelines</small></div>
-  </div>` });
+add({ id: 'futuro', bg: 'k', title: 'El futuro: GLADIATOR', html: `${stripe()}<h2 class="h-left light" data-m="h">¿QUÉ NOS ESPERA EN EL FUTURO?</h2>
+  <div class="gl fill">
+    <div class="gl-hero">
+      <p class="gl-k">Registro colombiano de MAPA<small>Fundación Valle del Lili · Cali</small></p>
+      <h3 class="gl-t">GLADIATOR</h3>
+      <p class="gl-n">${num(10713)}<small>registros de MAPA</small></p>
+      <p class="gl-q">La <b>misma MAPA</b>, leída con dos guías, produce <b>otro diagnóstico</b> y <b>otro control</b>.</p>
+    </div>
+    <div class="gl-data">
+      <div class="gl-card"><h4>Prevalencia de hipertensión <small>3.716 MAPA diagnósticas</small></h4><div class="gl-row"><span>ESC/ESH</span><div class="gl-bar esc"><i style="--w:57.4%"></i></div><b>57,4 %</b></div><div class="gl-row"><span>ACC/AHA</span><div class="gl-bar aha"><i style="--w:82.9%"></i></div><b>82,9 %</b></div><p class="gl-note">1 de cada 4 con <b>PA elevada</b> por ESC/ESH pasa a <b>hipertenso</b> con ACC/AHA</p></div>
+      <div class="gl-card"><h4>Pacientes controlados <small>3.352 MAPA de control</small></h4><div class="gl-row"><span>ESC/ESH</span><div class="gl-bar esc"><i style="--w:58.8%"></i></div><b>58,8 %</b></div><div class="gl-row"><span>ACC/AHA</span><div class="gl-bar aha"><i style="--w:15.2%"></i></div><b>15,2 %</b></div><p class="gl-note">Diferencia de <b>43,6 puntos</b>: el umbral define quién está “controlado”</p></div>
+    </div>
+  </div>
+  <div class="gl-next"><span><b>MASTER</b> tratar guiado por MAPA</span><span><b>Fenotipos</b> fármaco según hemodinámica</span><span><b>Sin brazalete</b> aún sin validar</span></div>
+  ${ref('Sotomayor A, Bejarano MC, Vargas D, Reyes MJ, Vesga-Reyes CE, Coca A; GLADIATOR Registry Group. Eur Heart J. 2026;47(Suppl 1):ehag785.3027')}` });
 add({ id: 'resultados', bg: 'y', title: 'Resultados de la audiencia', summary: true, html: `${stripe()}${head('¿Cómo le fue al auditorio?', 'chart')}
   <div class="summary fill" data-summary>${CASES.map((c) => `<div class="sm" data-case="${c.id}"><em>—</em><i><b></b></i><span>${c.n}</span><small>${c.tag}</small></div>`).join('')}</div>` });
 add({ id: 'preguntas', bg: 'w', title: '¿Preguntas?', html: `<img class="flor flor-tl" data-m="flor1" src="${IMG}guayacan.webp" alt=""><img class="flor flor-br" data-m="flor2" src="${IMG}guayacan.webp" alt="">${leaves(24)}
