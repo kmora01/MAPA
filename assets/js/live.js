@@ -75,7 +75,7 @@ async function firebaseBackend() {
       try { const s = await F.getDoc(F.doc(db, 'polls', pollId, 'votes', user.uid)); return s.exists() ? s.data().opt : null; } catch (e) { return null; }
     },
     onVotes(pollId, cb) {
-      return F.onSnapshot(F.collection(db, 'polls', pollId, 'votes'), (qs) => { const v = []; qs.forEach((d) => v.push(d.data())); cb(v); }, (e) => console.warn('votes', e));
+      return F.onSnapshot(F.collection(db, 'polls', pollId, 'votes'), (qs) => { const v = []; qs.forEach((d) => { const x = d.data(); v.push({ id: d.id, opt: x.opt, name: x.name, at: toMs(x.at) }); }); cb(v); }, (e) => console.warn('votes', e));
     },
     heartbeat(name) { return F.setDoc(F.doc(db, 'presence', user.uid), { name: (name || '').slice(0, 60), at: F.serverTimestamp() }).catch(() => {}); },
     onPresence(cb) {
@@ -111,10 +111,10 @@ function demoBackend() {
       const st = get('state', {}); const u = sess();
       if (!st.poll || st.poll.caseId !== pollId || !st.poll.open || Date.now() > st.poll.endsAt) throw Object.assign(new Error('La votación está cerrada.'), { code: 'closed' });
       const v = get('votes-' + pollId, {}); if (v[u.uid]) throw Object.assign(new Error('Ya votaste.'), { code: 'dup' });
-      v[u.uid] = { opt, name }; put('votes-' + pollId, v);
+      v[u.uid] = { opt, name, at: Date.now() }; put('votes-' + pollId, v);
     },
     async myVote(pollId) { const u = sess(); const v = get('votes-' + pollId, {}); return v[u.uid] ? v[u.uid].opt : null; },
-    onVotes(pollId, cb) { return sub('votes-' + pollId, () => cb(Object.values(get('votes-' + pollId, {})))); },
+    onVotes(pollId, cb) { return sub('votes-' + pollId, () => cb(Object.entries(get('votes-' + pollId, {})).map(([id, x]) => ({ id, ...x })))); },
     async heartbeat(name) { const u = sess(); const p = get('presence', {}); p[u.uid] = { name, at: Date.now() }; put('presence', p); },
     onPresence(cb) { return sub('presence', () => cb(Object.entries(get('presence', {})).map(([id, x]) => ({ id, at: x.at })))); }
   };

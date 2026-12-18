@@ -2,6 +2,7 @@
 import { SLIDES, CASES, L } from './slides.js';
 import { createDeck } from './deck.js';
 import { createBackend, errText } from './live.js';
+import { voteLeaf, initialsOf } from './effects.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const gsap = window.gsap;
@@ -84,9 +85,18 @@ function paintPoll(el, caseId) {
       b.dataset.v = n; em.dataset.v = pct;
       gsap.to(bar, { width: pct + '%', duration: .9, ease: 'power3.out' });
       gsap.to(from, { n, p: pct, duration: .9, ease: 'power2.out', onUpdate: () => { b.textContent = Math.round(from.n); em.textContent = Math.round(from.p) + ' %'; } });
-      if (n > 0) gsap.fromTo(o.querySelector('.opt-l'), { scale: 1.25 }, { scale: 1, duration: .5, ease: 'back.out(3)' });
+      if (n > 0 && el._painted) {
+        gsap.fromTo(o.querySelector('.opt-l'), { scale: 1.35 }, { scale: 1, duration: .6, ease: 'back.out(3)' });
+        gsap.fromTo(bar, { scaleY: 2.2, filter: 'brightness(1.6)' }, { scaleY: 1, filter: 'brightness(1)', duration: .9, ease: 'elastic.out(1, .35)' });
+        o.classList.add('beat'); clearTimeout(o._bt); o._bt = setTimeout(() => o.classList.remove('beat'), 900);
+        gsap.fromTo(em, { scale: 1.5, color: '#F3C31A' }, { scale: 1, color: '#ffffff', duration: .8, ease: 'power2.out' });
+      }
     }
   });
+  // hojas con las iniciales de los nuevos votantes
+  const seen = el._seen || (el._seen = new Set()), opts = el.querySelectorAll('.opt');
+  (r.feed || []).forEach((f) => { if (!seen.has(f.k)) { seen.add(f.k); if (el._painted && el.closest('.slide.is-active')) voteLeaf(el, opts[f.o], f.n, gsap); } });
+  el._painted = true;
   if (revealed && !el._rev) { el._rev = true; const k = el.querySelectorAll('.opt')[c.correct]; gsap.fromTo(k, { scale: .96 }, { scale: 1, duration: .8, ease: 'elastic.out(1, .4)' }); }
   if (!revealed) el._rev = false;
 }
@@ -170,7 +180,8 @@ function writeCounts(caseId, pollId, votes) {
   const c = CASE[caseId], counts = c.options.map(() => 0);
   votes.forEach((v) => { if (counts[v.opt] != null) counts[v.opt]++; });
   const prev = resultOf(caseId) || {};
-  const res = { pollId, counts, total: votes.length, revealed: !!prev.revealed };
+  const feed = [...votes].sort((x, y) => (x.at || 0) - (y.at || 0)).slice(-12).map((v) => ({ k: v.id, n: initialsOf(v.name), o: v.opt }));
+  const res = { pollId, counts, total: votes.length, revealed: !!prev.revealed, feed };
   state.results = { ...(state.results || {}), [caseId]: res }; paintAll();
   const now = Date.now(), wait = Math.max(0, 1800 - (now - lastWrite));
   clearTimeout(pendingW);
@@ -227,8 +238,27 @@ function hud() {
   const act = {
     prev: () => deck.go(deck.cur - 1), next: () => deck.go(deck.cur + 1), menu: () => toggleMenu(), fs,
     restart: () => { const s = SLIDES[deck.cur]; if (s.poll) openPoll(s.poll); }, close: () => closePoll(), reveal: () => reveal(),
-    out: () => be.logout()
+    out: () => be.logout(), zoom: () => setZoom(!zoomOn), spot: () => setSpot(!spotOn)
   };
+  // lupa: acerca la diapositiva alrededor del cursor
+  const zoomer = $('#zoomer'), spot = $('#spot');
+  let zoomOn = false, spotOn = false, zf = 2.2, mx = innerWidth / 2, my = innerHeight / 2, rad = 190;
+  const applyZoom = (d = .35) => { if (zoomOn) gsap.to(zoomer, { duration: d, ease: 'power2.out', x: mx - mx * zf, y: my - my * zf, scale: zf, transformOrigin: '0 0' }); };
+  const setZoom = (v) => {
+    zoomOn = v; document.body.classList.toggle('zooming', v); $('#hud [data-a=zoom]').classList.toggle('on', v);
+    if (v) { if (spotOn) setSpot(false); applyZoom(.5); } else gsap.to(zoomer, { x: 0, y: 0, scale: 1, duration: .5, ease: 'power2.inOut' });
+  };
+  const applySpot = () => { spot.style.setProperty('--x', mx + 'px'); spot.style.setProperty('--y', my + 'px'); spot.style.setProperty('--r', rad + 'px'); };
+  const setSpot = (v) => {
+    spotOn = v; document.body.classList.toggle('spotting', v); $('#hud [data-a=spot]').classList.toggle('on', v);
+    if (v) { if (zoomOn) setZoom(false); applySpot(); spot.hidden = false; gsap.fromTo(spot, { opacity: 0 }, { opacity: 1, duration: .4 }); }
+    else gsap.to(spot, { opacity: 0, duration: .3, onComplete: () => { if (!spotOn) spot.hidden = true; } });
+  };
+  addEventListener('mousemove', (e) => { mx = e.clientX; my = e.clientY; if (zoomOn) applyZoom(); if (spotOn) applySpot(); });
+  addEventListener('wheel', (e) => {
+    if (zoomOn) { e.preventDefault(); zf = Math.max(1.4, Math.min(4, zf - e.deltaY * .002)); applyZoom(.2); }
+    else if (spotOn) { e.preventDefault(); rad = Math.max(80, Math.min(520, rad - e.deltaY * .3)); applySpot(); }
+  }, { passive: false });
   h.onclick = (e) => { const b = e.target.closest('button'); if (b && act[b.dataset.a]) act[b.dataset.a](); };
   addEventListener('keydown', (e) => {
     if (e.target.closest && e.target.closest('input')) return;
@@ -236,15 +266,20 @@ function hud() {
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) { e.preventDefault(); act.next(); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); act.prev(); }
     else if (k === 'Home') deck.go(0); else if (k === 'End') deck.go(SLIDES.length - 1);
-    else if (k === 'm' || k === 'M') toggleMenu(); else if (k === 'Escape') toggleMenu(false);
+    else if (k === 'm' || k === 'M') toggleMenu(); else if (k === 'Escape') { toggleMenu(false); if (zoomOn) setZoom(false); if (spotOn) setSpot(false); }
+    else if (k === 'z' || k === 'Z') act.zoom(); else if (k === 'l' || k === 'L') act.spot();
     else if (k === 'f' || k === 'F') fs();
     else if (k === 'v' || k === 'V') act.restart(); else if (k === 'x' || k === 'X') act.close(); else if (k === 'r' || k === 'R') act.reveal();
   });
   let ty = null, tx = null;
   addEventListener('touchstart', (e) => { ty = e.touches[0].clientY; tx = e.touches[0].clientX; }, { passive: true });
   addEventListener('touchend', (e) => { if (ty === null) return; const dx = tx - e.changedTouches[0].clientX; if (Math.abs(dx) > 60) deck.go(deck.cur + (dx > 0 ? 1 : -1)); ty = null; });
-  let idle; const wake = () => { h.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => h.classList.add('idle'), 2600); };
-  addEventListener('mousemove', wake); wake();
+  // barra de cristal: solo aparece con el mouse sobre la franja inferior
+  let idle; const show = () => { h.classList.remove('idle'); clearTimeout(idle); };
+  const hide = (ms = 900) => { clearTimeout(idle); idle = setTimeout(() => { if (!h.matches(':hover')) h.classList.add('idle'); }, ms); };
+  addEventListener('mousemove', (e) => { if (e.clientY > innerHeight - 90 || h.matches(':hover')) show(); else hide(); });
+  h.addEventListener('mouseleave', () => hide(600));
+  show(); hide(3500);
   // presencia
   let pres = [];
   const count = () => { const now = Date.now(); $('#hud .ppl').textContent = `👥 ${pres.filter((p) => p.id !== me.uid && now - p.at < 150000).length}`; };

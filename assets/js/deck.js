@@ -1,5 +1,6 @@
 // MAPA DECODED · motor de diapositivas: escala 1920×1080 + transición "morph" (Magic Move) con GSAP
 import { animateChart } from './mapa.js';
+import { startLeaves, stopLeaves, startFloat, stopFloat } from './effects.js';
 
 const BG = { y: '#F3C31A', k: '#111111', c: '#EBDFA8', w: '#FFFFFF' };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -55,15 +56,22 @@ export function createDeck({ stage, viewport, slides, onChange, onEnter }) {
       const pct = ld.querySelector('.pct'), bar = ld.querySelector('.ld-bar i'), o = { v: 0 };
       gsap.killTweensOf(ld._o || {});
       ld._o = o; ld.classList.remove('hot');
-      gsap.to(o, { v: 100, duration: 14, ease: 'none', repeat: -1, repeatDelay: 1.2, onUpdate: () => { pct.textContent = Math.round(o.v); bar.style.width = o.v + '%'; ld.classList.toggle('hot', o.v > 80); } });
+      gsap.to(o, { v: 100, duration: 32, ease: 'none', repeat: -1, repeatDelay: 2, onUpdate: () => { pct.textContent = Math.round(o.v); bar.style.width = o.v + '%'; ld.classList.toggle('hot', o.v > 80); } });
     });
+    sl.querySelectorAll('[data-leaves]').forEach((l) => startLeaves(l, gsap));
+    sl.querySelectorAll('.floaty').forEach((f) => setTimeout(() => startFloat(f, gsap, f.classList.contains('seal-xl') ? 34 : 18), 1400));
     onEnter && onEnter(sl, slides[+sl.dataset.i]);
+  }
+  function fxOff(sl) {
+    sl.querySelectorAll('[data-leaves]').forEach(stopLeaves);
+    sl.querySelectorAll('.floaty').forEach((f) => stopFloat(f, gsap));
+    sl.querySelectorAll('.loader').forEach((ld) => ld._o && gsap.killTweensOf(ld._o));
   }
 
   function setBg(n, dur) { gsap.to(stage, { backgroundColor: BG[slides[n].bg] || BG.y, duration: dur, ease: 'power2.inOut' }); }
 
   function show(n) { // sin animación
-    els.forEach((e, i) => { e.classList.toggle('is-active', i === n); e.classList.remove('is-moving'); e.setAttribute('aria-hidden', i === n ? 'false' : 'true'); });
+    els.forEach((e, i) => { if (i !== n) fxOff(e); e.classList.toggle('is-active', i === n); e.classList.remove('is-moving'); e.setAttribute('aria-hidden', i === n ? 'false' : 'true'); });
     gsap.set(stage, { backgroundColor: BG[slides[n].bg] || BG.y });
     cur = n; enter(els[n], null, true); onChange && onChange(n);
   }
@@ -79,6 +87,7 @@ export function createDeck({ stage, viewport, slides, onChange, onEnter }) {
     busy = true;
     const a = els[cur], b = els[n], dir = n > cur ? 1 : -1;
     b.classList.add('is-moving');
+    a.querySelectorAll('.floaty').forEach((f) => stopFloat(f, gsap));
     gsap.set([b, ...b.querySelectorAll('*')], { clearProps: 'transform,opacity,filter,clipPath' });
     const s = stage._s || 1;
     const baseA = a.getBoundingClientRect(), baseB = b.getBoundingClientRect();
@@ -90,7 +99,7 @@ export function createDeck({ stage, viewport, slides, onChange, onEnter }) {
     const rects = pairs.map(([o, e]) => [rectIn(o, baseA, s), rectIn(e, baseB, s)]);
     const D = 1.15, E = 'power3.inOut';
     const done = () => {
-      a.classList.remove('is-active', 'is-moving'); a.setAttribute('aria-hidden', 'true');
+      fxOff(a); a.classList.remove('is-active', 'is-moving'); a.setAttribute('aria-hidden', 'true');
       gsap.set([a, ...a.children], { clearProps: 'all' });
       gsap.set(B, { clearProps: 'transform,opacity,filter,clipPath,zIndex' });
       b.classList.add('is-active'); b.classList.remove('is-moving'); b.setAttribute('aria-hidden', 'false');

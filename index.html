@@ -31,7 +31,8 @@
 </div>
 
 <div id="app" hidden>
-  <div id="viewport"><div id="stage"></div></div>
+  <div id="viewport"><div id="zoomer"><div id="stage"></div></div></div>
+  <div id="spot" hidden></div>
   <div id="sheet" hidden>
     <div class="vbar"><span>Conectado como <b id="v-name"></b></span><button id="v-out" type="button">Salir</button></div>
     <div id="vbody"></div>
@@ -45,6 +46,10 @@
     <button data-a="restart" class="pc" title="Reiniciar votación (V)">↻ Votación</button>
     <button data-a="close" class="pc" title="Cerrar votación (X)">■ Cerrar</button>
     <button data-a="reveal" class="pc" title="Revelar respuesta (R)">★ Revelar</button>
+    <span class="sep"></span>
+    <button data-a="zoom" title="Lupa sobre el cursor (Z) · rueda para acercar">🔍 Lupa</button>
+    <button data-a="spot" title="Foco circular (L) · rueda para cambiar el tamaño">◉ Foco</button>
+    <span class="sep"></span>
     <button data-a="menu" title="Índice (M)">☰</button>
     <button data-a="fs" title="Pantalla completa (F)">⛶</button>
     <button data-a="out" title="Cerrar sesión">⏻</button>

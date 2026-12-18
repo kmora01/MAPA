@@ -27,6 +27,7 @@ rd.c9 = generate({ seed: 99, day: [138, 84, 76], night: [115, 67, 60], noise: [5
   mods: [(t, v) => { if (t >= at(2) && t < at(4, 30)) { v.sys -= 7; v.dia -= 4; } if (t >= at(6) && t < at(8, 20)) { v.sys += 31; v.dia += 14; v.hr += 10; } return v; }] });
 rd.c10 = generate({ seed: 101, day: [123, 75, 74], night: [110, 66, 64], noise: [4, 3],
   mods: [(t, v, r) => { const k = Math.round(t / (v.asleep ? 30 : 20)); const s = k % 2 ? 1 : -1; v.sys += s * (5 + r() * 6); v.dia += s * (3 + r() * 3); return v; }] });
+rd.cf = generate({ seed: 121, day: [139, 89, 95], night: [121, 74, 79], noise: [6, 4], hrNoise: 5 });
 rd.c11 = generate({ seed: 111, day: [151, 67, 70], night: [134, 58, 60], noise: [9, 3.5] });
 
 export const READINGS = rd;
@@ -41,10 +42,10 @@ export const CASES = [
   {
     id: 'c1', n: 1, tag: 'El filtro', topic: 'Calidad técnica del registro',
     patient: 'Mujer de 58 años · HTA en tratamiento',
-    vignette: 'Trae su MAPA para ajustar medicamentos. En el diario anotó: <b>"me quité el equipo a la 1:30 a.m. porque no podía dormir"</b>. En el trabajo el brazalete falló varias veces.',
+    vignette: 'Trae su MAPA de 24 horas para ajustar los medicamentos. Programado cada 20 minutos de día y cada 30 minutos de noche.',
     question: '¿Cuál es la interpretación de este monitoreo?',
     options: ['Normal', 'Hipertensión nocturna', 'No interpretable', 'No dipper'], correct: 2,
-    chart: { marks: [{ t: at(1, 30), label: 'Retiro', w: 40 }] }
+    chart: {}
   },
   {
     id: 'c2', n: 2, tag: 'El umbral', topic: 'Valores de normalidad',
@@ -53,6 +54,14 @@ export const CASES = [
     question: '¿Cuál es la interpretación de este monitoreo?',
     options: ['Hipertensión diastólica aislada', 'Hipertensión nocturna', 'Dipper reverso', 'No dipper'], correct: 0,
     chart: {}
+  },
+  {
+    id: 'cf', n: 3, tag: 'El motor', topic: 'Fenotipos circulatorios',
+    patient: 'Hombre de 36 años · sin tratamiento',
+    vignette: 'PA en consultorio 144/90 mmHg en dos visitas. Ejecutivo, IMC 26, sin antecedentes. TSH normal. Sin daño de órgano blanco.',
+    question: '¿Qué fenotipo circulatorio sugiere este MAPA?',
+    options: ['Cardiogénico', 'Vasorresistivo', 'Mixto', 'Rigidez arterial'], correct: 0,
+    chart: { hr: true }
   },
   {
     id: 'c3', n: 3, tag: 'El ritmo', topic: 'Patrón circadiano',
@@ -95,10 +104,10 @@ export const CASES = [
     chart: { marks: [{ t: at(13), label: 'Almuerzo', w: 48 }] }
   },
   {
-    id: 'c8', n: 8, tag: 'El escape', topic: 'Relación valle/pico',
+    id: 'c8', n: 8, tag: 'La dosis', topic: 'Relación valle/pico',
     patient: 'Hombre de 60 años · enalapril 20 mg una vez al día (07:00)',
     vignette: 'Adherencia confirmada por conteo de tabletas. MAPA basal hace 3 meses (sin tratamiento): 154/94 mmHg. Cefalea al despertar.',
-    question: '¿Qué explica el "escape" de la PA antes de la siguiente dosis?',
+    question: '¿Qué explica este comportamiento de la PA con el tratamiento?',
     options: ['Falta de adherencia', 'Cobertura insuficiente (valle/pico < 50 %)', 'Exceso de sal en la cena', 'Hipertensión de bata blanca'], correct: 1,
     chart: { marks: [{ t: at(7), label: 'Dosis', w: 34 }] }
   },
@@ -127,4 +136,4 @@ export const CASES = [
     chart: {}
   }
 ];
-CASES.forEach((c) => { c.data = rd[c.id]; c.m = M[c.id]; });
+CASES.forEach((c, i) => { c.n = i + 1; c.data = rd[c.id]; c.m = M[c.id]; });
