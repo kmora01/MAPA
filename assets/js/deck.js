@@ -76,12 +76,18 @@ export function createDeck({ stage, viewport, slides, onChange, onEnter }) {
     cur = n; enter(els[n], null, true); onChange && onChange(n);
   }
 
+  let far = -1;
   function go(n, opt = {}) {
     n = Math.max(0, Math.min(slides.length - 1, n));
     if (n === cur) return;
     if (busy) { queued = n; return; }
     if (cur < 0 || opt.instant || reduce || Math.abs(n - cur) > 6) {
-      if (cur >= 0 && !opt.instant) { const a = els[cur]; gsap.to(a, { opacity: 0, duration: .3, onComplete: () => { gsap.set(a, { clearProps: 'opacity' }); show(n); gsap.from(els[n], { opacity: 0, duration: .45 }); } }); setBg(n, .6); return; }
+      if (cur >= 0 && !opt.instant) {
+        if (far === n) return; far = n; busy = true;
+        const a = els[cur];
+        gsap.to(a, { opacity: 0, duration: .3, onComplete: () => { gsap.set(a, { clearProps: 'opacity' }); busy = false; far = -1; show(n); gsap.fromTo(els[n], { opacity: 0 }, { opacity: 1, duration: .45, clearProps: 'opacity' }); if (queued !== null && queued !== n) { const q = queued; queued = null; go(q); } else queued = null; } });
+        setBg(n, .6); return;
+      }
       show(n); return;
     }
     busy = true;

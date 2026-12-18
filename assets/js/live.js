@@ -80,7 +80,11 @@ async function firebaseBackend() {
     heartbeat(name) { return F.setDoc(F.doc(db, 'presence', user.uid), { name: (name || '').slice(0, 60), at: F.serverTimestamp() }).catch(() => {}); },
     onPresence(cb) {
       return F.onSnapshot(F.collection(db, 'presence'), (qs) => { const v = []; qs.forEach((d) => v.push({ id: d.id, at: toMs(d.data().at) })); cb(v); }, (e) => console.warn('presence', e));
-    }
+    },
+    // señalización WebRTC del audio en vivo
+    rtcPut(uid, data) { return F.setDoc(F.doc(db, 'rtc', uid), data, { merge: true }); },
+    rtcOn(uid, cb) { return F.onSnapshot(F.doc(db, 'rtc', uid), (d) => cb(d.data() || null), (e) => console.warn('rtc', e)); },
+    rtcAll(cb) { return F.onSnapshot(F.collection(db, 'rtc'), (qs) => { const v = []; qs.forEach((d) => v.push({ id: d.id, data: d.data() })); cb(v); }, (e) => console.warn('rtc', e)); }
   };
 }
 
@@ -88,10 +92,12 @@ async function firebaseBackend() {
 function demoBackend() {
   const bc = new BroadcastChannel('mapa-demo');
   const K = 'mapa-demo-';
-  const get = (k, d) => { try { return JSON.parse(localStorage.getItem(K + k)) ?? d; } catch (e) { return d; } };
-  const put = (k, v) => { localStorage.setItem(K + k, JSON.stringify(v)); bc.postMessage({ k }); subs.forEach((s) => s.k === k && s.cb()); };
+  // memoria compartida por mensaje: localStorage entre pestañas puede llegar tarde
+  const mem = {};
+  const get = (k, d) => { if (k in mem) return mem[k] ?? d; try { return JSON.parse(localStorage.getItem(K + k)) ?? d; } catch (e) { return d; } };
+  const put = (k, v, also) => { mem[k] = v; localStorage.setItem(K + k, JSON.stringify(v)); bc.postMessage({ k, v, also }); subs.forEach((s) => (s.k === k || s.k === also) && s.cb()); };
   const subs = [];
-  bc.onmessage = (e) => subs.forEach((s) => s.k === e.data.k && s.cb());
+  bc.onmessage = (e) => { if ('v' in e.data) mem[e.data.k] = e.data.v; subs.forEach((s) => (s.k === e.data.k || s.k === e.data.also) && s.cb()); };
   const sub = (k, cb) => { const s = { k, cb }; subs.push(s); setTimeout(cb, 0); return () => subs.splice(subs.indexOf(s), 1); };
   const sess = () => JSON.parse(sessionStorage.getItem(K + 'user') || 'null');
   let userCb = null;
@@ -116,7 +122,16 @@ function demoBackend() {
     async myVote(pollId) { const u = sess(); const v = get('votes-' + pollId, {}); return v[u.uid] ? v[u.uid].opt : null; },
     onVotes(pollId, cb) { return sub('votes-' + pollId, () => cb(Object.entries(get('votes-' + pollId, {})).map(([id, x]) => ({ id, ...x })))); },
     async heartbeat(name) { const u = sess(); const p = get('presence', {}); p[u.uid] = { name, at: Date.now() }; put('presence', p); },
-    onPresence(cb) { return sub('presence', () => cb(Object.entries(get('presence', {})).map(([id, x]) => ({ id, at: x.at })))); }
+    onPresence(cb) { return sub('presence', () => cb(Object.entries(get('presence', {})).map(([id, x]) => ({ id, at: x.at })))); },
+    // un registro por espectador (como un documento de Firestore) para evitar carreras entre pestañas
+    async rtcPut(uid, data) { const k = 'rtc-' + uid; put(k, { ...get(k, {}), ...data }, 'rtc*'); },
+    rtcOn(uid, cb) { return sub('rtc-' + uid, () => cb(get('rtc-' + uid, null))); },
+    rtcAll(cb) {
+      return sub('rtc*', () => {
+        const ks = new Set([...Object.keys(mem), ...Object.keys(localStorage).filter((k) => k.startsWith(K)).map((k) => k.slice(K.length))]);
+        cb([...ks].filter((k) => k.startsWith('rtc-')).map((k) => ({ id: k.slice(4), data: get(k, {}) })));
+      });
+    }
   };
 }
 

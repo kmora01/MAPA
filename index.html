@@ -31,11 +31,20 @@
 </div>
 
 <div id="app" hidden>
+  <header id="vtop" hidden><span class="vt-brand"><b>MAPA</b> <i>DECODED</i></span></header>
   <div id="viewport"><div id="zoomer"><div id="stage"></div></div></div>
   <div id="spot" hidden></div>
+  <button id="v-big" type="button" hidden aria-label="Ver diapositiva en grande">⤢</button>
   <div id="sheet" hidden>
     <div class="vbar"><span>Conectado como <b id="v-name"></b></span><button id="v-out" type="button">Salir</button></div>
     <div id="vbody"></div>
+  </div>
+  <div id="live" hidden>
+    <span class="lv-tag"><i class="lv-dot"></i>EN VIVO</span>
+    <span class="lv-n" title="Personas conectadas"><svg viewBox="0 0 24 24"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg><b>0</b></span>
+    <button id="lv-mic" type="button" hidden title="Micrófono: transmitir tu voz a los espectadores"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg><i class="lv-lvl"></i></button>
+    <button id="lv-spk" type="button" class="muted" title="Escuchar al presentador"><svg viewBox="0 0 24 24"><path class="spk-b" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="spk-w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="spk-x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+    <span class="lv-hint" hidden>Toca para escuchar</span>
   </div>
   <div id="hud" hidden>
     <button data-a="prev" title="Anterior (←)">‹</button>

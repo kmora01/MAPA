@@ -3,6 +3,7 @@ import { SLIDES, CASES, L } from './slides.js';
 import { createDeck } from './deck.js';
 import { createBackend, errText } from './live.js';
 import { voteLeaf, initialsOf } from './effects.js';
+import { createBroadcaster, createListener } from './audio.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const gsap = window.gsap;
@@ -132,6 +133,7 @@ function paintAll() {
 const voted = JSON.parse(localStorage.getItem('mapa-voted') || '{}');
 function paintSheet() {
   const box = $('#vbody'), s = SLIDES[deck.cur];
+  if (s && s.poll && pollPhase(s.poll) === 'open' && document.body.classList.contains('v-big') && box.dataset.k !== s.poll) toggleBig(false);
   if (!s || !s.poll) {
     if (box.dataset.k !== 'wait') { box.dataset.k = 'wait'; box.innerHTML = `<div class="vwait"><h3>${s ? s.title : 'MAPA Decoded'}</h3><p>Sigue la presentación. Cuando aparezca un caso, aquí podrás votar.</p><div class="stripe-mini"><i></i><i></i><i></i><i></i><i></i></div></div>`; gsap.from(box.firstChild, { opacity: 0, y: 10, duration: .5 }); }
     return;
@@ -281,9 +283,50 @@ function hud() {
   h.addEventListener('mouseleave', () => hide(600));
   show(); hide(3500);
   // presencia
-  let pres = [];
-  const count = () => { const now = Date.now(); $('#hud .ppl').textContent = `👥 ${pres.filter((p) => p.id !== me.uid && now - p.at < 150000).length}`; };
-  be.onPresence((p) => { pres = p; count(); }); setInterval(count, 10000);
+}
+
+// ---------- barra EN VIVO: conectados + audio del presentador ----------
+let bc = null, ls = null, lastViewers = -1, viewersT = 0;
+function setViewers(n) { const b = $('#live .lv-n b'); if (b && b.textContent !== String(n)) { b.textContent = n; gsap.fromTo(b, { scale: 1.5 }, { scale: 1, duration: .4, ease: 'back.out(3)' }); } }
+function liveBar() {
+  $('#live').hidden = false;
+  const mic = $('#lv-mic'), spk = $('#lv-spk'), hint = $('#live .lv-hint');
+  if (me.admin) {
+    // conectados: presencia en los últimos 2,5 min; se publica para los espectadores
+    let pres = [];
+    const count = () => {
+      const now = Date.now(), n = pres.filter((p) => p.id !== me.uid && now - p.at < 150000).length;
+      setViewers(n); $('#hud .ppl').textContent = `👥 ${n}`;
+      if (n !== lastViewers && now - viewersT > 8000) { lastViewers = n; viewersT = now; be.setState({ viewers: n }).catch(() => {}); }
+    };
+    be.onPresence((p) => { pres = p; count(); }); setInterval(count, 9000);
+    mic.hidden = false;
+    spk.title = 'Escucharte a ti mismo (usa audífonos)';
+    bc = createBroadcaster(be, { onLevel: (v) => mic.style.setProperty('--lv', Math.min(1.6, v * 3).toFixed(2)) });
+    if (state.audio && state.audio.on) be.setState({ audio: { on: false, sess: 0 } }).catch(() => {});
+    mic.onclick = async () => {
+      if (bc.on) { await bc.stop(); mic.classList.remove('on'); spk.classList.add('muted'); spk.classList.remove('on'); toast('Micrófono apagado'); return; }
+      try { await bc.start(); mic.classList.add('on'); toast('🎙 Estás al aire: los espectadores que activen el parlante te escuchan'); }
+      catch (e) { console.warn(e); toast('No se pudo usar el micrófono: revisa el permiso del navegador', 4000); }
+    };
+    spk.onclick = () => { if (!bc.on) return toast('Primero activa el micrófono'); const v = bc.monitor(spk.classList.contains('muted')); spk.classList.toggle('muted', !v); spk.classList.toggle('on', v); };
+  } else {
+    ls = createListener(be, me.uid, { onStatus: (st) => {
+      spk.classList.toggle('muted', st === 'off'); spk.classList.toggle('on', st === 'live'); spk.classList.toggle('wait', st === 'waiting' || st === 'connecting');
+      spk.title = { off: 'Activar audio del presentador', waiting: 'El presentador aún no ha encendido el micrófono', connecting: 'Conectando audio…', live: 'Escuchando en vivo · toca para silenciar', failed: 'No se pudo conectar el audio en esta red', blocked: 'Toca para reproducir' }[st] || '';
+      if (st === 'failed') toast('No se pudo conectar el audio en esta red. Intenta con datos móviles u otra red.', 4500);
+      paintHint();
+    } });
+    spk.onclick = () => { ls.setWant(!ls.want, state.audio); };
+  }
+}
+function paintHint() {
+  if (me.admin || !ls) return;
+  const on = !!(state.audio && state.audio.on), h = $('#live .lv-hint'), spk = $('#lv-spk');
+  h.hidden = !(on && !ls.want); spk.classList.toggle('call', on && !ls.want);
+}
+function liveState() {
+  if (!me.admin) { setViewers(state.viewers || 0); if (ls) { ls.update(state.audio); paintHint(); } }
 }
 function hudPos(n) {
   if (!me || !me.admin) return;
@@ -295,15 +338,36 @@ function hudPos(n) {
 
 // ---------- arranque ----------
 function layoutViewer() {
-  const h = Math.min(innerWidth * 9 / 16, innerHeight * .58);
+  const land = innerWidth > innerHeight && innerHeight < 560;
+  document.body.classList.toggle('v-land', land);
+  const top = land ? 0 : ($('#vtop').offsetHeight || 0);
+  const w = land ? innerWidth * .6 : innerWidth;
+  const h = land ? innerHeight : Math.min(w * 9 / 16, (innerHeight - top) * .5);
+  document.documentElement.style.setProperty('--vh-top', top + 'px');
   document.documentElement.style.setProperty('--vh-stage', h + 'px');
   deck && deck.fit();
+}
+// tocar la diapositiva: verla en grande (girada si el celular está vertical)
+function toggleBig(v) {
+  const on = v === undefined ? !document.body.classList.contains('v-big') : v;
+  document.body.classList.toggle('v-big', on);
+  document.body.classList.toggle('v-rot', on && innerHeight > innerWidth);
+  $('#v-big').textContent = on ? '✕' : '⤢';
+  requestAnimationFrame(() => deck && deck.fit());
 }
 async function startApp() {
   if (started) return; started = true;
   document.body.classList.toggle('viewer', !me.admin); document.body.classList.toggle('admin', !!me.admin);
   $('#auth').hidden = true; $('#app').hidden = false;
-  if (!me.admin) { $('#sheet').hidden = false; addEventListener('resize', layoutViewer); layoutViewer(); $('#v-name').textContent = me.name; $('#v-out').onclick = () => be.logout(); }
+  if (!me.admin) {
+    $('#sheet').hidden = false; $('#vtop').hidden = false; $('#v-big').hidden = false;
+    $('#vtop').appendChild($('#live'));
+    if (window.ResizeObserver) new ResizeObserver(() => layoutViewer()).observe($('#vtop'));
+    addEventListener('resize', () => { layoutViewer(); if (document.body.classList.contains('v-big')) toggleBig(true); }); layoutViewer();
+    $('#v-name').textContent = me.name; $('#v-out').onclick = () => be.logout();
+    $('#v-big').onclick = () => toggleBig();
+    $('#viewport').addEventListener('click', () => toggleBig());
+  }
   deck = createDeck({
     stage: $('#stage'), viewport: $('#viewport'), slides: SLIDES,
     onChange: (n) => { hudPos(n); paintAll(); if (me.admin) adminArrive(n); },
@@ -314,10 +378,11 @@ async function startApp() {
   const start = Number.isInteger(state.slide) ? state.slide : 0;
   deck.go(start, { instant: true });
   if (me.admin) hud();
+  liveBar();
   be.onState((s) => {
     state = s || {};
     if (!me.admin && Number.isInteger(state.slide) && state.slide !== deck.cur) deck.go(state.slide);
-    paintAll(); hudPos(deck.cur);
+    paintAll(); hudPos(deck.cur); liveState();
   });
   if (me.admin && state.poll && state.poll.open) { listen(state.poll.case, state.poll.caseId); closeT = setTimeout(() => closePoll(), Math.max(0, state.poll.endsAt - Date.now())); }
   setInterval(tickTimers, 250);

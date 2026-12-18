@@ -673,3 +673,72 @@ body.spotting #viewport { cursor: none; }
 .vleaf b { position: relative; font: 900 22px var(--ff); color: var(--k); text-shadow: 0 0 6px rgba(255, 240, 180, .9); }
 .vleaf { width: 96px; height: 96px; }
 .vleaf b { font-size: 24px; line-height: 1; padding: 7px 8px; border-radius: 999px; background: rgba(20, 20, 20, .88); color: var(--y); text-shadow: none; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); }
+/* v2.1 · barra EN VIVO: conectados + audio */
+#live { position: fixed; top: 14px; right: 14px; z-index: 60; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; border-radius: 999px;
+  background: rgba(18, 18, 18, .42); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 6px 20px rgba(0, 0, 0, .18); color: #fff; font: 700 12px var(--ff); letter-spacing: .06em; opacity: .78; transition: opacity .3s; }
+#live:hover { opacity: 1; }
+#live[hidden] { display: none; }
+.lv-tag { display: flex; align-items: center; gap: 6px; background: #D7261E; padding: 4px 9px; border-radius: 6px; font-weight: 800; }
+.lv-dot { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: lvpulse 1.6s infinite; }
+@keyframes lvpulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+.lv-n { display: flex; align-items: center; gap: 5px; padding: 0 2px; }
+.lv-n svg { width: 16px; height: 16px; fill: none; stroke: #fff; stroke-width: 2; }
+.lv-n b { font-variant-numeric: tabular-nums; font-size: 13px; }
+#live button { position: relative; width: 32px; height: 32px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; background: rgba(255, 255, 255, .14); color: #fff; transition: background .25s, transform .15s; }
+#live button:hover { transform: scale(1.08); background: rgba(255, 255, 255, .26); }
+#live button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; position: relative; z-index: 1; }
+#lv-mic svg rect { fill: currentColor; }
+#lv-mic.on { background: var(--y); color: var(--k); }
+#lv-mic.on::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--y); animation: lvring 1.8s infinite; }
+@keyframes lvring { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(1.5); } }
+.lv-lvl { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(157, 32, 26, .55) 0, transparent 70%); transform: scale(var(--lv, 0)); transition: transform .08s; }
+#lv-spk .spk-b { fill: currentColor; }
+#lv-spk .spk-x { display: none; stroke: #ff6b5e; }
+#lv-spk.muted .spk-w { display: none; }
+#lv-spk.muted .spk-x { display: block; }
+#lv-spk.on { background: var(--y); color: var(--k); }
+#lv-spk.wait { opacity: .55; }
+#lv-spk.call { animation: lvcall 1.4s infinite; }
+@keyframes lvcall { 0%, 100% { box-shadow: 0 0 0 0 rgba(243, 195, 26, .7); } 50% { box-shadow: 0 0 0 7px rgba(243, 195, 26, 0); } }
+.lv-hint { font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--y); padding-right: 4px; white-space: nowrap; }
+body.viewer #live { top: 8px; right: 8px; transform-origin: top right; transform: scale(.92); }
+/* v2.1 · vista móvil del espectador */
+#vtop { position: fixed; left: 0; right: 0; top: 0; z-index: 25; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: var(--k); border-bottom: 3px solid transparent;
+  border-image: linear-gradient(90deg, var(--k) 0 20%, var(--r) 20% 40%, var(--o) 40% 60%, var(--s) 60% 80%, var(--c) 80%) 1; }
+#vtop[hidden] { display: none; }
+.vt-brand { font: 800 17px var(--ff); color: var(--w); letter-spacing: .04em; white-space: nowrap; }
+.vt-brand i { font-style: normal; color: var(--y); font-size: 12px; letter-spacing: .28em; }
+body.viewer #live { position: static; transform: none; opacity: 1; padding: 4px 5px 4px 6px; gap: 6px; background: rgba(255, 255, 255, .08); box-shadow: none; }
+body.viewer .lv-tag { padding: 3px 7px; font-size: 10.5px; }
+body.viewer #live button { width: 34px; height: 34px; }
+body.viewer .lv-hint { display: none !important; }
+body.viewer #viewport { top: var(--vh-top, 0); bottom: auto; height: var(--vh-stage, 56.25vw); cursor: zoom-in; background: #000; }
+body.viewer #sheet { top: calc(var(--vh-top, 0px) + var(--vh-stage, 56.25vw)); padding: 14px 14px calc(18px + env(safe-area-inset-bottom));
+  background: radial-gradient(120% 60% at 50% 0%, #2a2410 0%, var(--k) 60%); }
+#v-big { position: fixed; z-index: 26; right: 10px; top: calc(var(--vh-top, 0px) + var(--vh-stage, 56.25vw) - 46px); width: 36px; height: 36px; border-radius: 50%; border: 0;
+  background: rgba(17, 17, 17, .6); color: #fff; font: 700 18px var(--ff); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); cursor: pointer; }
+#v-big[hidden] { display: none; }
+.vbar { order: 9; margin-top: auto; padding-top: 10px; border-top: 1px solid #2a2a2a; font-size: 12px; }
+.vwait { background: rgba(255, 255, 255, .04); border: 1px solid #2c2c2c; border-radius: 18px; padding: 22px 16px; width: 100%; }
+.vpoll { background: rgba(255, 255, 255, .03); border: 1px solid #2c2c2c; border-radius: 18px; padding: 14px 12px; }
+.vopt { min-height: 60px; font-size: 16px; -webkit-tap-highlight-color: transparent; }
+.vopt:not(:disabled) { box-shadow: 0 3px 0 #000; }
+.vopt:not(:disabled):active { transform: translateY(2px) scale(.99); box-shadow: 0 1px 0 #000; }
+.vpoll h3 { font-size: 17px; }
+/* diapositiva en grande */
+body.v-big #viewport { top: 0; height: 100%; z-index: 40; cursor: zoom-out; }
+body.v-big.v-rot #viewport { top: 50%; left: 50%; right: auto; width: 100vh; height: 100vw; transform: translate(-50%, -50%) rotate(90deg); }
+body.v-big #v-big { z-index: 41; top: calc(10px + env(safe-area-inset-top)); }
+body.v-big #sheet, body.v-big #vtop { visibility: hidden; }
+/* celular horizontal: diapositiva a la izquierda, votación a la derecha */
+body.v-land #vtop { left: auto; right: 0; width: 40%; }
+body.v-land #viewport { top: 0; right: 40%; height: 100%; }
+body.v-land #sheet { left: 60%; top: 60px; }
+body.v-land #v-big { top: auto; bottom: 10px; right: calc(40% + 10px); }
+@media (min-width: 900px) { body.viewer #sheet { left: 50%; transform: translateX(-50%); max-width: 640px; } }
+body.viewer .lv-tag { white-space: nowrap; }
+body.viewer #toast { top: calc(var(--vh-top, 0px) + 10px); bottom: auto; }
+body.v-land .vt-brand i { display: none; }
+body.v-land #vtop { padding-right: 8px; }

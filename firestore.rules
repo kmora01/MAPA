@@ -34,6 +34,14 @@ service cloud.firestore {
       allow write: if signedIn() && request.auth.uid == uid;
     }
 
+    // audio en vivo: cada espectador deja su oferta WebRTC; solo el presentador responde
+    match /rtc/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow write: if isAdmin() || (signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['offer', 'answer', 'sess', 'offerAt'])
+        && request.resource.data.offer is string && request.resource.data.offer.size() < 20000);
+    }
+
     match /users/{uid} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
       allow write: if signedIn() && request.auth.uid == uid;
