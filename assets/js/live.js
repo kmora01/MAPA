@@ -1,0 +1,126 @@
+// MAPA DECODED · capa en vivo: Firebase (Auth + Firestore) o modo demo local (?demo)
+import { firebaseConfig, ADMIN_USER, USER_DOMAIN } from './firebase-config.js';
+
+export const ADMIN_EMAIL = `${ADMIN_USER}@${USER_DOMAIN}`;
+export const toEmail = (u) => `${u.trim().toLowerCase()}@${USER_DOMAIN}`;
+const isAdminUser = (u) => !!u && (u.email || '').toLowerCase() === ADMIN_EMAIL;
+
+const ERR = {
+  'auth/email-already-in-use': 'Ese usuario ya existe. Elige otro o inicia sesión.',
+  'auth/invalid-credential': 'Usuario o contraseña incorrectos.',
+  'auth/wrong-password': 'Usuario o contraseña incorrectos.',
+  'auth/user-not-found': 'Usuario o contraseña incorrectos.',
+  'auth/invalid-email': 'Usuario no válido: usa letras, números, punto o guion.',
+  'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.',
+  'auth/too-many-requests': 'Demasiados intentos. Espera un momento.',
+  'auth/popup-closed-by-user': 'Se cerró la ventana de Google antes de terminar.',
+  'auth/cancelled-popup-request': 'Se canceló el inicio con Google.',
+  'auth/popup-blocked': 'El navegador bloqueó la ventana de Google. Permite ventanas emergentes.',
+  'auth/unauthorized-domain': 'Este dominio no está autorizado para iniciar sesión con Google.',
+  'auth/network-request-failed': 'Sin conexión. Revisa tu internet.'
+};
+export const errText = (e) => ERR[e && e.code] || (e && e.message) || 'Algo salió mal.';
+
+// ================= Firebase =================
+async function firebaseBackend() {
+  const F = await import('./firebase.bundle.js');
+  const app = F.initializeApp(firebaseConfig);
+  const auth = F.getAuth(app);
+  await F.setPersistence(auth, F.browserLocalPersistence).catch(() => {});
+  const db = F.getFirestore(app);
+  const stateRef = F.doc(db, 'live', 'state');
+  const toMs = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : v || 0);
+  const norm = (d) => {
+    if (!d) return {};
+    const s = { ...d };
+    if (s.poll) s.poll = { ...s.poll, endsAt: toMs(s.poll.endsAt) };
+    return s;
+  };
+  let user = null;
+  return {
+    mode: 'firebase',
+    onUser(cb) {
+      return F.onAuthStateChanged(auth, (u) => {
+        user = u;
+        cb(u ? { uid: u.uid, name: u.displayName || (u.email || '').split('@')[0], email: u.email, admin: isAdminUser(u) } : null);
+      });
+    },
+    async register(name, username, pass) {
+      const cred = await F.createUserWithEmailAndPassword(auth, toEmail(username), pass);
+      await F.updateProfile(cred.user, { displayName: name });
+      await F.setDoc(F.doc(db, 'users', cred.user.uid), { name, username: username.toLowerCase(), provider: 'password', created: F.serverTimestamp() }, { merge: true }).catch(() => {});
+      return cred.user;
+    },
+    async login(username, pass) { return (await F.signInWithEmailAndPassword(auth, toEmail(username), pass)).user; },
+    async google() {
+      const p = new F.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+      const cred = await F.signInWithPopup(auth, p);
+      await F.setDoc(F.doc(db, 'users', cred.user.uid), { name: cred.user.displayName || '', provider: 'google', lastSeen: F.serverTimestamp() }, { merge: true }).catch(() => {});
+      return cred.user;
+    },
+    logout: () => F.signOut(auth),
+    onState(cb) { return F.onSnapshot(stateRef, (s) => cb(norm(s.data())), (e) => console.warn('state', e)); },
+    async getState() { const s = await F.getDoc(stateRef); return norm(s.data()); },
+    setState(patch) {
+      const p = { ...patch };
+      if (p.poll) p.poll = { ...p.poll, endsAt: F.Timestamp.fromMillis(p.poll.endsAt || 0) };
+      p.updated = F.serverTimestamp();
+      return F.setDoc(stateRef, p, { merge: true });
+    },
+    setResult(caseId, res) { return F.updateDoc(stateRef, { [`results.${caseId}`]: res }); },
+    vote(pollId, opt, name) {
+      return F.setDoc(F.doc(db, 'polls', pollId, 'votes', user.uid), { opt, at: F.serverTimestamp(), name: (name || '').slice(0, 60) });
+    },
+    async myVote(pollId) {
+      try { const s = await F.getDoc(F.doc(db, 'polls', pollId, 'votes', user.uid)); return s.exists() ? s.data().opt : null; } catch (e) { return null; }
+    },
+    onVotes(pollId, cb) {
+      return F.onSnapshot(F.collection(db, 'polls', pollId, 'votes'), (qs) => { const v = []; qs.forEach((d) => v.push(d.data())); cb(v); }, (e) => console.warn('votes', e));
+    },
+    heartbeat(name) { return F.setDoc(F.doc(db, 'presence', user.uid), { name: (name || '').slice(0, 60), at: F.serverTimestamp() }).catch(() => {}); },
+    onPresence(cb) {
+      return F.onSnapshot(F.collection(db, 'presence'), (qs) => { const v = []; qs.forEach((d) => v.push({ id: d.id, at: toMs(d.data().at) })); cb(v); }, (e) => console.warn('presence', e));
+    }
+  };
+}
+
+// ================= Demo local (misma API; varias pestañas del mismo navegador) =================
+function demoBackend() {
+  const bc = new BroadcastChannel('mapa-demo');
+  const K = 'mapa-demo-';
+  const get = (k, d) => { try { return JSON.parse(localStorage.getItem(K + k)) ?? d; } catch (e) { return d; } };
+  const put = (k, v) => { localStorage.setItem(K + k, JSON.stringify(v)); bc.postMessage({ k }); subs.forEach((s) => s.k === k && s.cb()); };
+  const subs = [];
+  bc.onmessage = (e) => subs.forEach((s) => s.k === e.data.k && s.cb());
+  const sub = (k, cb) => { const s = { k, cb }; subs.push(s); setTimeout(cb, 0); return () => subs.splice(subs.indexOf(s), 1); };
+  const sess = () => JSON.parse(sessionStorage.getItem(K + 'user') || 'null');
+  let userCb = null;
+  const setUser = (u) => { sessionStorage.setItem(K + 'user', JSON.stringify(u)); userCb && userCb(u); };
+  return {
+    mode: 'demo',
+    onUser(cb) { userCb = cb; setTimeout(() => cb(sess()), 0); return () => {}; },
+    async register(name, username) { const u = { uid: 'u-' + username.toLowerCase(), name, email: toEmail(username), admin: toEmail(username) === ADMIN_EMAIL }; setUser(u); return u; },
+    async login(username) { const u = { uid: 'u-' + username.toLowerCase(), name: username, email: toEmail(username), admin: toEmail(username) === ADMIN_EMAIL }; setUser(u); return u; },
+    async google() { return this.login('invitado' + Math.floor(Math.random() * 1000)); },
+    async logout() { setUser(null); },
+    onState(cb) { return sub('state', () => cb(get('state', {}))); },
+    async getState() { return get('state', {}); },
+    async setState(patch) { const s = get('state', {}); put('state', { ...s, ...patch, results: { ...(s.results || {}), ...(patch.results || {}) } }); },
+    async setResult(caseId, res) { const s = get('state', {}); put('state', { ...s, results: { ...(s.results || {}), [caseId]: res } }); },
+    async vote(pollId, opt, name) {
+      const st = get('state', {}); const u = sess();
+      if (!st.poll || st.poll.caseId !== pollId || !st.poll.open || Date.now() > st.poll.endsAt) throw Object.assign(new Error('La votación está cerrada.'), { code: 'closed' });
+      const v = get('votes-' + pollId, {}); if (v[u.uid]) throw Object.assign(new Error('Ya votaste.'), { code: 'dup' });
+      v[u.uid] = { opt, name }; put('votes-' + pollId, v);
+    },
+    async myVote(pollId) { const u = sess(); const v = get('votes-' + pollId, {}); return v[u.uid] ? v[u.uid].opt : null; },
+    onVotes(pollId, cb) { return sub('votes-' + pollId, () => cb(Object.values(get('votes-' + pollId, {})))); },
+    async heartbeat(name) { const u = sess(); const p = get('presence', {}); p[u.uid] = { name, at: Date.now() }; put('presence', p); },
+    onPresence(cb) { return sub('presence', () => cb(Object.entries(get('presence', {})).map(([id, x]) => ({ id, at: x.at })))); }
+  };
+}
+
+export async function createBackend() {
+  if (new URLSearchParams(location.search).has('demo')) return demoBackend();
+  return firebaseBackend();
+}

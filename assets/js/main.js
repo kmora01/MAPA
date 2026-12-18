@@ -1,0 +1,302 @@
+// MAPA DECODED · aplicación: acceso, presentador (Kevin) y espectadores sincronizados con votación en vivo
+import { SLIDES, CASES, L } from './slides.js';
+import { createDeck } from './deck.js';
+import { createBackend, errText } from './live.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const gsap = window.gsap;
+const SITE = 'https://kmora01.github.io/MAPA/';
+const POLL_S = 60;
+const CASE = Object.fromEntries(CASES.map((c) => [c.id, c]));
+const toast = (t, ms = 2600) => { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (el.hidden = true), ms); };
+
+let be, me = null, deck = null, state = {}, started = false;
+
+// ---------- QR ----------
+function renderQR(root = document) {
+  root.querySelectorAll('[data-qr]').forEach((el) => {
+    if (el.dataset.done) return;
+    const q = window.qrcode(0, 'M'); q.addData(SITE); q.make();
+    el.innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
+    el.dataset.done = 1;
+  });
+  root.querySelectorAll('.qr-url').forEach((el) => (el.textContent = SITE.replace('https://', '')));
+}
+
+// ---------- acceso ----------
+function authUI() {
+  let mode = 'login';
+  const f = $('#auth-form'), err = $('#auth-err');
+  const setMode = (m) => {
+    mode = m;
+    document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === m));
+    $('#f-name-w').hidden = m !== 'register'; $('#f-pass2-w').hidden = m !== 'register';
+    $('#auth-go').textContent = m === 'register' ? 'Crear cuenta y entrar' : 'Entrar';
+    $('#f-pass').autocomplete = m === 'register' ? 'new-password' : 'current-password';
+    err.textContent = '';
+  };
+  document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => setMode(b.dataset.t)));
+  const busy = (v) => f.querySelectorAll('button').forEach((b) => (b.disabled = v));
+  f.onsubmit = async (e) => {
+    e.preventDefault(); err.textContent = '';
+    const user = $('#f-user').value.trim().toLowerCase(), pass = $('#f-pass').value;
+    if (!/^[a-z0-9._-]{3,30}$/.test(user)) { err.textContent = 'Usuario: 3–30 caracteres (letras, números, punto, guion).'; return; }
+    if (pass.length < 6) { err.textContent = 'La contraseña debe tener al menos 6 caracteres.'; return; }
+    busy(true);
+    try {
+      if (mode === 'register') {
+        const name = $('#f-name').value.trim();
+        if (name.length < 2) throw { message: 'Escribe tu nombre.' };
+        if (pass !== $('#f-pass2').value) throw { message: 'Las contraseñas no coinciden.' };
+        await be.register(name, user, pass);
+        if (me) { me.name = name; const vn = $('#v-name'); if (vn) vn.textContent = name; }
+      } else await be.login(user, pass);
+    } catch (x) { err.textContent = errText(x); }
+    busy(false);
+  };
+  $('#auth-google').onclick = async () => { err.textContent = ''; busy(true); try { await be.google(); } catch (x) { err.textContent = errText(x); } busy(false); };
+  setMode('login');
+}
+
+// ---------- votación: pintar resultados ----------
+function resultOf(caseId) { return (state.results || {})[caseId] || null; }
+function pollPhase(caseId) {
+  const p = state.poll;
+  if (p && p.case === caseId && p.open && Date.now() < p.endsAt) return 'open';
+  const r = resultOf(caseId);
+  if (r) return 'closed';
+  return 'idle';
+}
+function paintPoll(el, caseId) {
+  if (!el) return;
+  const c = CASE[caseId], r = resultOf(caseId) || { counts: c.options.map(() => 0), total: 0 }, ph = pollPhase(caseId);
+  const revealed = !!(r && r.revealed);
+  el.classList.toggle('revealed', revealed);
+  const tot = r.total || 0;
+  el.querySelector('.p-total').textContent = tot;
+  el.querySelector('.poll-state').textContent = ph === 'open' ? 'Votación abierta · escanea y vota' : ph === 'closed' ? (revealed ? `Respuesta correcta: ${L[c.correct]}` : 'Votación cerrada') : 'Esperando votación…';
+  el.querySelectorAll('.opt').forEach((o, i) => {
+    const n = (r.counts || [])[i] || 0, pct = tot ? Math.round((n / tot) * 100) : 0;
+    o.classList.toggle('correct', i === c.correct);
+    const bar = o.querySelector('.opt-bar i'), b = o.querySelector('.opt-n b'), em = o.querySelector('.opt-n em');
+    if (+b.dataset.v !== n || +em.dataset.v !== pct) {
+      const from = { n: +b.dataset.v || 0, p: +em.dataset.v || 0 };
+      b.dataset.v = n; em.dataset.v = pct;
+      gsap.to(bar, { width: pct + '%', duration: .9, ease: 'power3.out' });
+      gsap.to(from, { n, p: pct, duration: .9, ease: 'power2.out', onUpdate: () => { b.textContent = Math.round(from.n); em.textContent = Math.round(from.p) + ' %'; } });
+      if (n > 0) gsap.fromTo(o.querySelector('.opt-l'), { scale: 1.25 }, { scale: 1, duration: .5, ease: 'back.out(3)' });
+    }
+  });
+  if (revealed && !el._rev) { el._rev = true; const k = el.querySelectorAll('.opt')[c.correct]; gsap.fromTo(k, { scale: .96 }, { scale: 1, duration: .8, ease: 'elastic.out(1, .4)' }); }
+  if (!revealed) el._rev = false;
+}
+function tickTimers() {
+  const p = state.poll;
+  document.querySelectorAll('.timer').forEach((t) => {
+    const caseId = t.dataset.case || (t.closest('[data-case]') || {}).dataset?.case;
+    let left = 0;
+    if (p && p.case === caseId && p.open) left = Math.max(0, (p.endsAt - Date.now()) / 1000);
+    const shown = Math.min(POLL_S, Math.ceil(left));
+    t.querySelector('.t-num').textContent = p && p.case === caseId && p.open ? shown : (resultOf(caseId) ? '✓' : POLL_S);
+    t.querySelector('.t-fg').style.strokeDashoffset = (276.46 * (1 - Math.min(1, left / POLL_S))).toFixed(1);
+    t.classList.toggle('low', left > 0 && left < 10);
+  });
+}
+function paintSummary(sl) {
+  sl.querySelectorAll('.sm').forEach((s, i) => {
+    const c = CASE[s.dataset.case], r = resultOf(c.id);
+    const pct = r && r.total ? Math.round((r.counts[c.correct] / r.total) * 100) : 0;
+    s.querySelector('em').textContent = r && r.total ? pct + ' %' : '—';
+    gsap.fromTo(s.querySelector('i b'), { height: 0 }, { height: pct + '%', duration: 1.2, delay: .4 + i * .08, ease: 'power3.out' });
+  });
+}
+function paintAll() {
+  if (!deck) return;
+  const s = SLIDES[deck.cur], el = deck.els[deck.cur];
+  if (s && s.poll) paintPoll(el.querySelector('.poll'), s.poll);
+  if (!me.admin) paintSheet();
+  tickTimers();
+}
+
+// ---------- espectador: hoja de voto ----------
+const voted = JSON.parse(localStorage.getItem('mapa-voted') || '{}');
+function paintSheet() {
+  const box = $('#vbody'), s = SLIDES[deck.cur];
+  if (!s || !s.poll) {
+    if (box.dataset.k !== 'wait') { box.dataset.k = 'wait'; box.innerHTML = `<div class="vwait"><h3>${s ? s.title : 'MAPA Decoded'}</h3><p>Sigue la presentación. Cuando aparezca un caso, aquí podrás votar.</p><div class="stripe-mini"><i></i><i></i><i></i><i></i><i></i></div></div>`; gsap.from(box.firstChild, { opacity: 0, y: 10, duration: .5 }); }
+    return;
+  }
+  const c = CASE[s.poll], p = state.poll, open = pollPhase(c.id) === 'open', pid = p && p.case === c.id ? p.caseId : (resultOf(c.id) || {}).pollId;
+  const mine = pid != null ? voted[pid] : undefined, r = resultOf(c.id) || { counts: [], total: 0 };
+  if (box.dataset.k !== c.id) {
+    box.dataset.k = c.id;
+    box.innerHTML = `<div class="vpoll" data-case="${c.id}"><div class="vhead"><div class="timer" data-case="${c.id}"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="t-bg"/><circle cx="50" cy="50" r="44" class="t-fg"/></svg><b class="t-num">60</b></div>
+      <div><div class="vstate"></div><h3>Caso ${c.n}: ${c.question}</h3></div></div>
+      <div class="vopts">${c.options.map((o, i) => `<button class="vopt" data-i="${i}"><i class="vfill"></i><span class="opt-l">${L[i]}</span><span>${o}</span><em></em></button>`).join('')}</div><p class="vmsg"></p></div>`;
+    box.querySelectorAll('.vopt').forEach((b) => (b.onclick = () => castVote(+b.dataset.i)));
+    gsap.from(box.querySelectorAll('.vopt'), { opacity: 0, x: -20, stagger: .06, duration: .4 });
+  }
+  const vp = box.querySelector('.vpoll'), revealed = !!r.revealed;
+  vp.classList.toggle('revealed', revealed);
+  box.querySelector('.vstate').textContent = open ? (mine != null ? 'Voto registrado' : 'Vota ahora') : r.total ? (revealed ? 'Respuesta revelada' : 'Votación cerrada') : 'La votación aún no abre';
+  const showRes = mine != null || !open;
+  box.querySelectorAll('.vopt').forEach((b, i) => {
+    b.disabled = !open || mine != null;
+    b.classList.toggle('mine', mine === i); b.classList.toggle('correct', i === c.correct);
+    const n = (r.counts || [])[i] || 0, pct = r.total ? Math.round((n / r.total) * 100) : 0;
+    b.querySelector('em').textContent = showRes && r.total ? pct + ' %' : '';
+    gsap.to(b.querySelector('.vfill'), { width: showRes ? pct + '%' : '0%', duration: .8, ease: 'power3.out' });
+  });
+  const msg = box.querySelector('.vmsg');
+  msg.innerHTML = revealed ? (mine == null ? `Correcta: <b>${L[c.correct]}</b>` : mine === c.correct ? '<b>¡Acertaste!</b> 🎉' : `Correcta: <b>${L[c.correct]}</b>. Tu voto: ${L[mine]}`) : mine != null ? `Tu voto: <b>${L[mine]}</b> · ${r.total} respuestas` : open ? 'Tienes un solo voto.' : '';
+}
+async function castVote(i) {
+  const p = state.poll; const s = SLIDES[deck.cur];
+  if (!p || !s.poll || p.case !== s.poll || !p.open || Date.now() > p.endsAt) { toast('La votación está cerrada'); return; }
+  if (voted[p.caseId] != null) return;
+  voted[p.caseId] = i; localStorage.setItem('mapa-voted', JSON.stringify(voted)); paintSheet();
+  try { await be.vote(p.caseId, i, me.name); toast('¡Voto registrado!'); if (navigator.vibrate) navigator.vibrate(30); }
+  catch (e) {
+    const prev = await be.myVote(p.caseId);
+    if (prev != null) { voted[p.caseId] = prev; toast('Ya habías votado en este caso'); }
+    else { delete voted[p.caseId]; toast('No se pudo registrar el voto: la votación cerró'); }
+    localStorage.setItem('mapa-voted', JSON.stringify(voted)); paintSheet();
+  }
+}
+
+// ---------- presentador: control de la votación ----------
+let unVotes = null, closeT = null, lastWrite = 0, pendingW = null;
+function writeCounts(caseId, pollId, votes) {
+  const c = CASE[caseId], counts = c.options.map(() => 0);
+  votes.forEach((v) => { if (counts[v.opt] != null) counts[v.opt]++; });
+  const prev = resultOf(caseId) || {};
+  const res = { pollId, counts, total: votes.length, revealed: !!prev.revealed };
+  state.results = { ...(state.results || {}), [caseId]: res }; paintAll();
+  const now = Date.now(), wait = Math.max(0, 1800 - (now - lastWrite));
+  clearTimeout(pendingW);
+  pendingW = setTimeout(() => { lastWrite = Date.now(); be.setResult(caseId, state.results[caseId]).catch((e) => console.warn(e)); }, wait);
+}
+function listen(caseId, pollId) {
+  unVotes && unVotes();
+  unVotes = be.onVotes(pollId, (v) => writeCounts(caseId, pollId, v));
+}
+async function openPoll(caseId) {
+  const pollId = `${caseId}-${Date.now().toString(36)}`;
+  const endsAt = Date.now() + POLL_S * 1000 + 1500;
+  const res = { pollId, counts: CASE[caseId].options.map(() => 0), total: 0, revealed: false };
+  state.poll = { caseId: pollId, case: caseId, open: true, endsAt };
+  state.results = { ...(state.results || {}), [caseId]: res };
+  await be.setState({ poll: state.poll, results: { [caseId]: res } });
+  listen(caseId, pollId);
+  clearTimeout(closeT); closeT = setTimeout(() => closePoll(), endsAt - Date.now() + 300);
+  paintAll(); toast(`Votación abierta · caso ${CASE[caseId].n}`);
+}
+async function closePoll() {
+  clearTimeout(closeT);
+  const p = state.poll; if (!p || !p.open) return;
+  state.poll = { ...p, open: false };
+  await be.setState({ poll: state.poll });
+  setTimeout(() => { if (!state.poll || !state.poll.open) { unVotes && unVotes(); unVotes = null; } }, 2500);
+  paintAll();
+}
+async function reveal() {
+  const s = SLIDES[deck.cur]; if (!s.poll) return;
+  if (state.poll && state.poll.open && state.poll.case === s.poll) await closePoll();
+  const r = { ...(resultOf(s.poll) || { counts: CASE[s.poll].options.map(() => 0), total: 0 }), revealed: true };
+  state.results = { ...(state.results || {}), [s.poll]: r };
+  await be.setResult(s.poll, r).catch(() => be.setState({ results: { [s.poll]: r } }));
+  paintAll();
+}
+function adminArrive(n) {
+  const s = SLIDES[n];
+  const p = state.poll;
+  if (p && p.open && (!s.poll || p.case !== s.poll)) closePoll();
+  be.setState({ slide: n }).catch((e) => toast('Sin conexión con el servidor'));
+  if (s.poll && !resultOf(s.poll)) openPoll(s.poll);
+  else if (s.poll && p && p.case === s.poll) listen(s.poll, p.caseId);
+}
+
+// ---------- HUD del presentador ----------
+function hud() {
+  const h = $('#hud'); h.hidden = false;
+  const menu = $('#menu'), grid = $('#menu-grid');
+  grid.innerHTML = SLIDES.map((s, i) => `<button data-i="${i}" class="${s.poll ? 'case' : ''}">${s.poll ? '<small>Caso · votación</small>' : ''}${i + 1}. ${s.title}</button>`).join('');
+  grid.onclick = (e) => { const b = e.target.closest('button'); if (b) { menu.hidden = true; deck.go(+b.dataset.i); } };
+  const toggleMenu = (v) => { menu.hidden = v === undefined ? !menu.hidden : !v; grid.querySelectorAll('button').forEach((b) => b.classList.toggle('cur', +b.dataset.i === deck.cur)); };
+  const fs = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
+  const act = {
+    prev: () => deck.go(deck.cur - 1), next: () => deck.go(deck.cur + 1), menu: () => toggleMenu(), fs,
+    restart: () => { const s = SLIDES[deck.cur]; if (s.poll) openPoll(s.poll); }, close: () => closePoll(), reveal: () => reveal(),
+    out: () => be.logout()
+  };
+  h.onclick = (e) => { const b = e.target.closest('button'); if (b && act[b.dataset.a]) act[b.dataset.a](); };
+  addEventListener('keydown', (e) => {
+    if (e.target.closest && e.target.closest('input')) return;
+    const k = e.key;
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) { e.preventDefault(); act.next(); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); act.prev(); }
+    else if (k === 'Home') deck.go(0); else if (k === 'End') deck.go(SLIDES.length - 1);
+    else if (k === 'm' || k === 'M') toggleMenu(); else if (k === 'Escape') toggleMenu(false);
+    else if (k === 'f' || k === 'F') fs();
+    else if (k === 'v' || k === 'V') act.restart(); else if (k === 'x' || k === 'X') act.close(); else if (k === 'r' || k === 'R') act.reveal();
+  });
+  let ty = null, tx = null;
+  addEventListener('touchstart', (e) => { ty = e.touches[0].clientY; tx = e.touches[0].clientX; }, { passive: true });
+  addEventListener('touchend', (e) => { if (ty === null) return; const dx = tx - e.changedTouches[0].clientX; if (Math.abs(dx) > 60) deck.go(deck.cur + (dx > 0 ? 1 : -1)); ty = null; });
+  let idle; const wake = () => { h.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => h.classList.add('idle'), 2600); };
+  addEventListener('mousemove', wake); wake();
+  // presencia
+  let pres = [];
+  const count = () => { const now = Date.now(); $('#hud .ppl').textContent = `👥 ${pres.filter((p) => p.id !== me.uid && now - p.at < 150000).length}`; };
+  be.onPresence((p) => { pres = p; count(); }); setInterval(count, 10000);
+}
+function hudPos(n) {
+  if (!me || !me.admin) return;
+  const s = SLIDES[n], p = state.poll;
+  $('#hud .pos').innerHTML = `<b>${n + 1}</b> / ${SLIDES.length} · ${s.title}`;
+  $('#hud .pstat').textContent = s.poll ? (p && p.case === s.poll && p.open ? 'Votación abierta' : resultOf(s.poll) ? `${resultOf(s.poll).total} votos` : 'Sin votación') : '';
+  document.querySelectorAll('#hud .pc').forEach((b) => (b.hidden = !s.poll));
+}
+
+// ---------- arranque ----------
+function layoutViewer() {
+  const h = Math.min(innerWidth * 9 / 16, innerHeight * .58);
+  document.documentElement.style.setProperty('--vh-stage', h + 'px');
+  deck && deck.fit();
+}
+async function startApp() {
+  if (started) return; started = true;
+  document.body.classList.toggle('viewer', !me.admin); document.body.classList.toggle('admin', !!me.admin);
+  $('#auth').hidden = true; $('#app').hidden = false;
+  if (!me.admin) { $('#sheet').hidden = false; addEventListener('resize', layoutViewer); layoutViewer(); $('#v-name').textContent = me.name; $('#v-out').onclick = () => be.logout(); }
+  deck = createDeck({
+    stage: $('#stage'), viewport: $('#viewport'), slides: SLIDES,
+    onChange: (n) => { hudPos(n); paintAll(); if (me.admin) adminArrive(n); },
+    onEnter: (sl, s) => { renderQR(sl); if (s.summary) paintSummary(sl); if (s.poll) paintPoll(sl.querySelector('.poll'), s.poll); }
+  });
+  renderQR(); window.__deck = deck;
+  state = await be.getState().catch(() => ({})) || {};
+  const start = Number.isInteger(state.slide) ? state.slide : 0;
+  deck.go(start, { instant: true });
+  if (me.admin) hud();
+  be.onState((s) => {
+    state = s || {};
+    if (!me.admin && Number.isInteger(state.slide) && state.slide !== deck.cur) deck.go(state.slide);
+    paintAll(); hudPos(deck.cur);
+  });
+  if (me.admin && state.poll && state.poll.open) { listen(state.poll.case, state.poll.caseId); closeT = setTimeout(() => closePoll(), Math.max(0, state.poll.endsAt - Date.now())); }
+  setInterval(tickTimers, 250);
+  if (!me.admin) { be.heartbeat(me.name); setInterval(() => be.heartbeat(me.name), 60000); }
+}
+
+(async function boot() {
+  try { be = await createBackend(); }
+  catch (e) { console.error(e); $('#boot').hidden = true; $('#auth').hidden = false; $('#auth-err').textContent = 'No se pudo conectar con el servidor. Recarga la página.'; return; }
+  authUI();
+  if (be.mode === 'demo') $('#auth-mode').textContent = 'Modo demostración local';
+  be.onUser((u) => {
+    $('#boot').hidden = true;
+    if (!u) { if (started) location.reload(); $('#auth').hidden = false; return; }
+    me = u; startApp();
+  });
+})();

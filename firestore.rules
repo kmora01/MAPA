@@ -1,0 +1,42 @@
+rules_version = '2';
+// MAPA DECODED · reglas de seguridad de Firestore
+// - Solo el usuario maestro (kevinmb01) controla la charla: diapositiva actual, votaciones y resultados.
+// - Cada asistente registrado puede votar UNA sola vez por caso, solo mientras la votación está abierta
+//   y antes de que se acabe el cronómetro.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.email == 'kevinmb01@mapa-decoded.app'; }
+    function live() { return get(/databases/$(database)/documents/live/state).data; }
+
+    match /live/{doc} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /polls/{caseId}/votes/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['opt', 'at', 'name'])
+        && request.resource.data.opt is int
+        && request.resource.data.opt >= 0 && request.resource.data.opt < 6
+        && request.resource.data.at == request.time
+        && live().poll.caseId == caseId
+        && live().poll.open == true
+        && request.time < live().poll.endsAt;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    match /presence/{uid} {
+      allow read: if isAdmin();
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+  }
+}
