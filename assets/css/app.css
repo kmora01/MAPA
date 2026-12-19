@@ -837,3 +837,19 @@ body.v-land #vtop { padding-right: 8px; }
 .slide.is-moving .idaco-svg .id-mk, .slide.is-active .idaco-svg .id-mk { animation: idmk .4s ease-out calc(var(--d, 0s) + .35s) forwards; }
 @keyframes idfill { to { transform: scaleX(1); } }
 @keyframes idmk { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ---------- cuenta regresiva en el acceso ---------- */
+.cd { background: var(--k, #111); color: #EBDFA8; border-radius: 18px; padding: 14px 14px 0; margin: 0 0 16px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(243,195,26,.25); }
+.cd-h { font: 600 12.5px/1.35 var(--ff); text-align: center; letter-spacing: .2px; color: #EBDFA8; }
+.cd-h b { color: #F3C31A; }
+.cd-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #E4491C; margin-right: 7px; vertical-align: 1px; box-shadow: 0 0 0 0 rgba(228,73,28,.7); animation: cdpulse 1.6s infinite; }
+@keyframes cdpulse { 70% { box-shadow: 0 0 0 9px rgba(228,73,28,0); } 100% { box-shadow: 0 0 0 0 rgba(228,73,28,0); } }
+.cd-row { display: flex; justify-content: center; align-items: flex-start; gap: 6px; margin: 10px 0 12px; }
+.cd-row > i { font: 700 28px/52px var(--ff); color: #E28C44; font-style: normal; }
+.cd-u { width: 72px; text-align: center; }
+.cd-u b { display: block; height: 56px; overflow: hidden; font: 800 36px/56px var(--ff); color: #111; background: linear-gradient(180deg, #F3C31A 0 50%, #e6b60f 50% 100%); border-radius: 12px; box-shadow: 0 4px 0 #9D201A; font-variant-numeric: tabular-nums; }
+.cd-u small { display: block; margin-top: 7px; font: 700 10.5px var(--ff); letter-spacing: 1.6px; text-transform: uppercase; color: #E28C44; }
+.cd-stripe { height: 6px; margin: 0 -14px; display: flex; position: static; width: auto; }
+.cd.live-now .cd-u b { background: #E4491C; color: #fff; }
+@media (max-width: 420px) { .cd-u { width: 58px; } .cd-u b { font-size: 28px; height: 48px; line-height: 48px; } .cd-row > i { font-size: 22px; line-height: 46px; } .cd-row { gap: 4px; } }
+.cd-t { font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #fff; font-size: 11.5px; }

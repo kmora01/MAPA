@@ -26,6 +26,30 @@ function renderQR(root = document) {
   root.querySelectorAll('.qr-url').forEach((el) => (el.textContent = SITE.replace('https://', '')));
 }
 
+// ---------- cuenta regresiva (13 ene 2027, 6:30 p. m. hora Colombia = 23:30 UTC) ----------
+function countdown() {
+  const el = $('#cd'); if (!el) return;
+  const T = Date.UTC(2027, 0, 13, 23, 30, 0);
+  const box = {}; el.querySelectorAll('b[data-k]').forEach((b) => (box[b.dataset.k] = b));
+  const last = {};
+  const put = (k, v) => {
+    const t = k === 'd' ? String(v) : String(v).padStart(2, '0');
+    if (last[k] === t) return; last[k] = t;
+    const b = box[k]; b.textContent = t;
+    if (window.gsap) gsap.fromTo(b, { yPercent: -45, opacity: 0 }, { yPercent: 0, opacity: 1, duration: .45, ease: 'back.out(2)' });
+  };
+  const tick = () => {
+    if ($('#auth').hidden && started) return;
+    let r = Math.max(0, T - Date.now());
+    if (r === 0) { el.classList.add('live-now'); el.querySelector('.cd-h').innerHTML = '<span class="cd-dot"></span>¡Estamos <b>EN VIVO</b>! Entra para seguir la charla'; }
+    const d = Math.floor(r / 864e5); r -= d * 864e5;
+    const h = Math.floor(r / 36e5); r -= h * 36e5;
+    const mi = Math.floor(r / 6e4); r -= mi * 6e4;
+    put('d', d); put('h', h); put('m', mi); put('s', Math.floor(r / 1e3));
+  };
+  tick(); setInterval(tick, 1000);
+}
+
 // ---------- acceso ----------
 function authUI() {
   let mode = 'login';
@@ -35,10 +59,23 @@ function authUI() {
     document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === m));
     $('#f-name-w').hidden = m !== 'register'; $('#f-pass2-w').hidden = m !== 'register';
     $('#auth-go').textContent = m === 'register' ? 'Crear cuenta y entrar' : 'Entrar';
-    $('#f-pass').autocomplete = m === 'register' ? 'new-password' : 'current-password';
     err.textContent = '';
   };
   document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => setMode(b.dataset.t)));
+  // Sin datos precargados: los campos arrancan vacíos y en solo lectura hasta que la persona los toca,
+  // así el navegador no rellena usuario ni contraseña guardados.
+  const fields = ['#f-name', '#f-user', '#f-pass', '#f-pass2'].map((q) => $(q));
+  const wipe = () => fields.forEach((i) => { if (i && document.activeElement !== i && !i.dataset.typed) i.value = ''; });
+  fields.forEach((i) => {
+    if (!i) return;
+    i.value = '';
+    const unlock = () => i.removeAttribute('readonly');
+    i.addEventListener('focus', unlock); i.addEventListener('pointerdown', unlock); i.addEventListener('touchstart', unlock, { passive: true });
+    i.addEventListener('input', (e) => { if (e.isTrusted) i.dataset.typed = '1'; });
+  });
+  [0, 250, 900, 2000].forEach((t) => setTimeout(wipe, t));
+  addEventListener('pageshow', () => { fields.forEach((i) => { if (i) { i.value = ''; delete i.dataset.typed; i.setAttribute('readonly', ''); } }); });
+  countdown();
   const busy = (v) => f.querySelectorAll('button').forEach((b) => (b.disabled = v));
   f.onsubmit = async (e) => {
     e.preventDefault(); err.textContent = '';
