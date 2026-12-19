@@ -77,6 +77,9 @@ async function firebaseBackend() {
     onVotes(pollId, cb) {
       return F.onSnapshot(F.collection(db, 'polls', pollId, 'votes'), (qs) => { const v = []; qs.forEach((d) => { const x = d.data(); v.push({ id: d.id, opt: x.opt, name: x.name, at: toMs(x.at) }); }); cb(v); }, (e) => console.warn('votes', e));
     },
+    onUsers(cb) {
+      return F.onSnapshot(F.collection(db, 'users'), (qs) => { const v = []; qs.forEach((d) => { const x = d.data(); v.push({ id: d.id, name: x.name || '', username: x.username || '', provider: x.provider || '', at: toMs(x.created || x.lastSeen) }); }); cb(v); }, (e) => { console.warn('users', e); cb(null, e); });
+    },
     heartbeat(name) { return F.setDoc(F.doc(db, 'presence', user.uid), { name: (name || '').slice(0, 60), at: F.serverTimestamp() }).catch(() => {}); },
     // diferencia entre el reloj de este equipo y el del servidor (para el cronómetro de las votaciones)
     async clockOffset(name) {
@@ -115,7 +118,7 @@ function demoBackend() {
   return {
     mode: 'demo',
     onUser(cb) { userCb = cb; setTimeout(() => cb(sess()), 0); return () => {}; },
-    async register(name, username) { const u = { uid: 'u-' + username.toLowerCase(), name, email: toEmail(username), admin: toEmail(username) === ADMIN_EMAIL }; setUser(u); return u; },
+    async register(name, username) { const u = { uid: 'u-' + username.toLowerCase(), name, email: toEmail(username), admin: toEmail(username) === ADMIN_EMAIL }; const us = get('users', {}); us[u.uid] = { name, username: username.toLowerCase(), provider: 'password', at: Date.now() }; put('users', us); setUser(u); return u; },
     async login(username) { const u = { uid: 'u-' + username.toLowerCase(), name: username, email: toEmail(username), admin: toEmail(username) === ADMIN_EMAIL }; setUser(u); return u; },
     async google() { return this.login('invitado' + Math.floor(Math.random() * 1000)); },
     async logout() { setUser(null); },
@@ -133,6 +136,7 @@ function demoBackend() {
     onVotes(pollId, cb) { return sub('votes-' + pollId, () => cb(Object.entries(get('votes-' + pollId, {})).map(([id, x]) => ({ id, ...x })))); },
     async clockOffset() { return 0; },
     async resetResults() { const s = get('state', {}); put('state', { ...s, results: {}, poll: { open: false, caseId: '', case: '', endsAt: 0 } }); },
+    onUsers(cb) { return sub('users', () => cb(Object.entries(get('users', {})).map(([id, x]) => ({ id, ...x })))); },
     async heartbeat(name) { const u = sess(); const p = get('presence', {}); p[u.uid] = { name, at: Date.now() }; put('presence', p); },
     onPresence(cb) { return sub('presence', () => cb(Object.entries(get('presence', {})).map(([id, x]) => ({ id, at: x.at })))); },
     // un registro por espectador (como un documento de Firestore) para evitar carreras entre pestañas

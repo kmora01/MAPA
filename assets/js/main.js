@@ -4,6 +4,7 @@ import { createDeck } from './deck.js';
 import { createBackend, errText } from './live.js';
 import { voteLeaf, initialsOf } from './effects.js';
 import { createBroadcaster, createListener } from './audio.js';
+import { NOTES } from './notes.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const gsap = window.gsap;
@@ -296,6 +297,7 @@ function hud() {
     restart: () => { const s = SLIDES[deck.cur]; if (s.poll) openPoll(s.poll); }, close: () => closePoll(), reveal: () => reveal(),
     pause: () => pausePoll(), plus: () => addTime(10),
     out: () => be.logout(), zoom: () => setZoom(!zoomOn), spot: () => setSpot(!spotOn),
+    users: () => toggleUsers(), pres: () => togglePresenter(),
     // borra los resultados de los ensayos: hay que pulsarlo dos veces seguidas
     reset: async () => {
       if (!act._arm) { act._arm = true; setTimeout(() => (act._arm = false), 3500); toast('Pulsa otra vez para borrar TODAS las votaciones'); return; }
@@ -331,11 +333,13 @@ function hud() {
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) { e.preventDefault(); act.next(); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); act.prev(); }
     else if (k === 'Home') deck.go(0); else if (k === 'End') deck.go(SLIDES.length - 1);
-    else if (k === 'm' || k === 'M') toggleMenu(); else if (k === 'Escape') { toggleMenu(false); if (zoomOn) setZoom(false); if (spotOn) setSpot(false); }
+    else if (k === 'm' || k === 'M') toggleMenu(); else if (k === 'Escape') { toggleMenu(false); toggleUsers(false); if (zoomOn) setZoom(false); if (spotOn) setSpot(false); }
     else if (k === 'z' || k === 'Z') act.zoom(); else if (k === 'l' || k === 'L') act.spot();
     else if (k === 'f' || k === 'F') fs();
     else if (k === 'v' || k === 'V') act.restart(); else if (k === 'x' || k === 'X') act.close(); else if (k === 'r' || k === 'R') act.reveal();
     else if (k === 'p' || k === 'P') act.pause(); else if (k === '+' || k === '=') act.plus();
+    else if (k === 'n' || k === 'N') act.pres(); else if (k === 'u' || k === 'U') act.users();
+    else if ((k === 's' || k === 'S') && document.body.classList.contains('presenter')) prAuto();
   });
   let ty = null, tx = null;
   addEventListener('touchstart', (e) => { ty = e.touches[0].clientY; tx = e.touches[0].clientX; }, { passive: true });
@@ -349,6 +353,92 @@ function hud() {
   // presencia
 }
 
+// ---------- registrados (solo presentador) ----------
+let usersUn = null, usersData = [], onlineIds = new Set();
+function toggleUsers(v) {
+  const box = $('#users'); if (!box) return;
+  const show = v === undefined ? box.hidden : v;
+  box.hidden = !show;
+  if (show && !usersUn) {
+    usersUn = be.onUsers((list, e) => {
+      if (!list) { $('#us-list').innerHTML = `<p class="us-empty">No se pudo leer la lista${e && e.code ? ' (' + e.code + ')' : ''}.</p>`; return; }
+      usersData = list.sort((a, b) => (b.at || 0) - (a.at || 0)); paintUsers();
+    });
+    $('#us-q').oninput = paintUsers; $('#us-x').onclick = () => toggleUsers(false);
+    $('#us-q').onkeydown = (e) => { if (e.key === 'Escape') { $('#us-q').blur(); toggleUsers(false); } };
+  }
+  if (show) { paintUsers(); setTimeout(() => $('#us-q').focus(), 50); }
+}
+function paintUsers() {
+  const box = $('#users'); if (!box || box.hidden) return;
+  const q = ($('#us-q').value || '').trim().toLowerCase();
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const rows = usersData.filter((u) => !q || (u.name + ' ' + u.username).toLowerCase().includes(q));
+  $('#us-n').textContent = usersData.length;
+  const on = usersData.filter((u) => onlineIds.has(u.id)).length;
+  $('#us-on').textContent = `${on} conectados ahora`;
+  const fmtD = (t) => (t ? new Date(t).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
+  $('#us-list').innerHTML = rows.length ? rows.map((u, i) => `<div class="us-r${onlineIds.has(u.id) ? ' on' : ''}"><span class="us-i">${esc(initialsOf(u.name || u.username || '?'))}</span><span class="us-nm"><b>${esc(u.name || '(sin nombre)')}</b><small>${u.provider === 'google' ? 'Google' : '@' + esc(u.username)}</small></span><span class="us-d">${fmtD(u.at)}</span></div>`).join('') : '<p class="us-empty">Todavía no hay registrados.</p>';
+}
+
+// ---------- modo presentador: diapositiva a la izquierda, teleprompter a la derecha ----------
+const PLAN = (() => { let acc = 0; return SLIDES.map((s) => { const t = (NOTES[s.id] && NOTES[s.id].t) || 0.5; const r = { start: acc, t }; acc += t; return r; }); })();
+const TOTAL_MIN = PLAN.reduce((a, r) => a + r.t, 0);
+let prT0 = 0, prTick = null, prFont = +(localStorage.getItem('mapa-pr-font') || 30), prRaf = null, prSpeed = 0;
+function togglePresenter(v) {
+  const on = v === undefined ? !document.body.classList.contains('presenter') : v;
+  document.body.classList.toggle('presenter', on);
+  $('#prompter').hidden = !on;
+  if (on) {
+    if (!prT0) prT0 = +(sessionStorage.getItem('mapa-pr-t0') || 0) || Date.now();
+    sessionStorage.setItem('mapa-pr-t0', prT0);
+    clearInterval(prTick); prTick = setInterval(prClock, 1000); prClock();
+    prPaint(deck.cur);
+    $('#prompter').onclick = (e) => { const b = e.target.closest('button[data-p]'); if (!b) return; const k = b.dataset.p;
+      if (k === 'close') togglePresenter(false);
+      else if (k === 'minus' || k === 'plusf') { prFont = Math.max(18, Math.min(56, prFont + (k === 'minus' ? -3 : 3))); localStorage.setItem('mapa-pr-font', prFont); $('#pr-body').style.fontSize = prFont + 'px'; }
+      else if (k === 'scroll') prAuto();
+      else if (k === 'restart') { prT0 = Date.now(); sessionStorage.setItem('mapa-pr-t0', prT0); prClock(); toast('Cronómetro de la charla en 00:00'); }
+    };
+  } else { clearInterval(prTick); prStop(); }
+  requestAnimationFrame(() => deck && deck.fit());
+}
+const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+function prClock() {
+  const el = Date.now() - prT0; $('#pr-el').textContent = mmss(el);
+  const plan = PLAN[deck.cur] ? PLAN[deck.cur].start * 60000 : 0;
+  const d = el - plan, pace = $('#pr-pace');
+  pace.textContent = Math.abs(d) < 45000 ? 'A tiempo' : d > 0 ? `Vas ${mmss(d)} tarde` : `Vas ${mmss(-d)} adelantado`;
+  pace.className = 'pr-pace ' + (Math.abs(d) < 45000 ? 'ok' : d > 0 ? 'late' : 'early');
+}
+function prPaint(n) {
+  if (!document.body.classList.contains('presenter')) return;
+  const s = SLIDES[n], nt = NOTES[s.id] || { t: 0.5, p: ['(Sin notas para esta diapositiva.)'] };
+  const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  $('.pr-pos').innerHTML = `<b>${n + 1}</b> / ${SLIDES.length}`;
+  $('#pr-kind').textContent = s.poll ? 'Caso · votación en vivo' : s.id.startsWith('interpretacion') ? 'Interpretación' : s.id.startsWith('evidencia') ? 'Evidencia' : '';
+  $('#pr-h').textContent = s.title;
+  const m = Math.round(nt.t * 60);
+  $('#pr-t').textContent = `≈ ${m >= 60 ? Math.floor(m / 60) + ' min' + (m % 60 ? ' ' + (m % 60) + ' s' : '') : m + ' s'} · minuto ${PLAN[n].start.toFixed(0)} de ${Math.round(TOTAL_MIN)}`;
+  const body = $('#pr-body');
+  body.style.fontSize = prFont + 'px';
+  body.innerHTML = nt.p.map((x) => x.startsWith('»') ? `<p class="cue">${esc(x.slice(1).trim())}</p>` : `<p>${esc(x)}</p>`).join('');
+  body.scrollTop = 0;
+  const nx = SLIDES[n + 1];
+  $('#pr-next').textContent = nx ? `${n + 2}. ${nx.title}${nx.poll ? ' · votación' : ''}` : 'Fin de la presentación';
+  if (gsap) gsap.fromTo(body.children, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: .45, stagger: .05, ease: 'power2.out' });
+  prClock();
+}
+function prAuto() {
+  if (prRaf) return prStop();
+  const body = $('#pr-body'), b = $('#prompter button[data-p=scroll]');
+  b.textContent = '❚❚ Auto'; b.classList.add('on');
+  let last = performance.now();
+  const step = (t) => { const dt = (t - last) / 1000; last = t; body.scrollTop += dt * prFont * 0.9; prRaf = requestAnimationFrame(step); };
+  prRaf = requestAnimationFrame(step);
+}
+function prStop() { cancelAnimationFrame(prRaf); prRaf = null; const b = $('#prompter button[data-p=scroll]'); if (b) { b.textContent = '▶ Auto'; b.classList.remove('on'); } }
+
 // ---------- barra EN VIVO: conectados + audio del presentador ----------
 let bc = null, ls = null, lastViewers = -1, viewersT = 0;
 function setViewers(n) { const b = $('#live .lv-n b'); if (b && b.textContent !== String(n)) { b.textContent = n; gsap.fromTo(b, { scale: 1.5 }, { scale: 1, duration: .4, ease: 'back.out(3)' }); } }
@@ -360,7 +450,8 @@ function liveBar() {
     let pres = [];
     const count = () => {
       const now = Date.now(), n = pres.filter((p) => p.id !== me.uid && now - p.at < 150000).length;
-      setViewers(n); $('#hud .ppl').textContent = `👥 ${n}`;
+      onlineIds = new Set(pres.filter((p) => now - p.at < 150000).map((p) => p.id)); paintUsers();
+      setViewers(n); $('#hud .ppl').textContent = `👁 ${n}`;
       if (n !== lastViewers && now - viewersT > 8000) { lastViewers = n; viewersT = now; be.setState({ viewers: n }).catch(() => {}); }
     };
     be.onPresence((p) => { pres = p; count(); }); setInterval(count, 9000);
@@ -434,7 +525,7 @@ async function startApp() {
   }
   deck = createDeck({
     stage: $('#stage'), viewport: $('#viewport'), slides: SLIDES,
-    onChange: (n) => { hudPos(n); paintAll(); if (me.admin) adminArrive(n); },
+    onChange: (n) => { hudPos(n); paintAll(); if (me.admin) { adminArrive(n); prPaint(n); } },
     onEnter: (sl, s) => { renderQR(sl); if (s.summary) paintSummary(sl); if (s.poll) paintPoll(sl.querySelector('.poll'), s.poll); }
   });
   renderQR(); window.__deck = deck;

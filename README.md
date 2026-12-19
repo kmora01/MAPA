@@ -24,6 +24,8 @@ Dr. Kevin Mora · MD Internista · Cardiólogo · Universidad del Norte.
 | P | Pausar / reanudar el cronómetro (se puede seguir votando) |
 | + | Sumar 10 s al cronómetro |
 | Z / L | Zoom / reflector |
+| N | Modo presentador: diapositiva a la izquierda y teleprompter con notas a la derecha (S = desplazamiento automático) |
+| U | Lista de registrados (con quién está conectado ahora) |
 
 En la barra también está **⟲ Votos** (pulsar dos veces) para borrar los resultados de ensayo.
 

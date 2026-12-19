@@ -60,7 +60,8 @@
     <button data-a="prev" title="Anterior (←)">‹</button>
     <span class="pos"></span>
     <button data-a="next" title="Siguiente (→)">›</button>
-    <span class="ppl">👥 0</span>
+    <span class="ppl" title="Conectados ahora">👁 0</span>
+    <button data-a="users" title="Registrados (U)">👥 Registrados</button>
     <span class="pstat"></span>
     <button data-a="restart" class="pc" title="Reiniciar votación (V)">↻ Votación</button>
     <button data-a="pause" class="pc" title="Pausar / reanudar el cronómetro (P) · se sigue votando">❚❚ Pausa</button>
@@ -72,10 +73,19 @@
     <button data-a="zoom" title="Lupa sobre el cursor (Z) · rueda para acercar">🔍 Lupa</button>
     <button data-a="spot" title="Foco circular (L) · rueda para cambiar el tamaño">◉ Foco</button>
     <span class="sep"></span>
+    <button data-a="pres" title="Modo presentador con teleprompter (N)">🎤 Presentador</button>
     <button data-a="menu" title="Índice (M)">☰</button>
     <button data-a="fs" title="Pantalla completa (F)">⛶</button>
     <button data-a="out" title="Cerrar sesión">⏻</button>
   </div>
+  <div id="users" hidden><div class="us-h"><h3>Registrados <b id="us-n">0</b></h3><span id="us-on"></span><input id="us-q" type="search" placeholder="Buscar nombre o usuario" autocomplete="off"><button id="us-x" type="button" aria-label="Cerrar">✕</button></div><div id="us-list"></div></div>
+  <aside id="prompter" hidden>
+    <div class="pr-top"><span class="pr-pos"></span><span class="pr-clock" title="Tiempo transcurrido desde que activaste el modo presentador">⏱ <b id="pr-el">00:00</b></span><span class="pr-pace" id="pr-pace"></span>
+      <span class="pr-tools"><button data-p="restart" title="Reiniciar el cronómetro de la charla">↺</button><button data-p="minus" title="Letra más pequeña">A−</button><button data-p="plusf" title="Letra más grande">A+</button><button data-p="scroll" title="Desplazamiento automático (S)">▶ Auto</button><button data-p="close" title="Salir del modo presentador (N)">✕</button></span></div>
+    <div class="pr-title"><small id="pr-kind"></small><h3 id="pr-h"></h3><span id="pr-t"></span></div>
+    <div class="pr-body" id="pr-body"></div>
+    <div class="pr-next"><small>Siguiente</small><b id="pr-next"></b></div>
+  </aside>
   <div id="menu" hidden><h3>Diapositivas · Esc para cerrar</h3><div class="menu-grid" id="menu-grid"></div></div>
 </div>
 <div id="toast" hidden></div>
