@@ -19,6 +19,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # versiona JS y CSS con el commit para que los navegadores (Safari/iPhone) no usen archivos viejos en caché
+      - name: Versionar archivos
+        run: |
+          V="${GITHUB_SHA::8}"
+          sed -i -E "s#(from '\./[A-Za-z0-9._-]+\.js)'#\1?v=$V'#g; s#(import\('\./[A-Za-z0-9._-]+\.js)'\)#\1?v=$V')#g" assets/js/*.js
+          sed -i -E "s#(src|href)=\"(assets/(js|css)/[^\"?]+)\"#\1=\"\2?v=$V\"#g" index.html
+          grep -c "?v=$V" index.html assets/js/main.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
