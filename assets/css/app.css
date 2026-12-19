@@ -797,3 +797,14 @@ body.v-land #vtop { padding-right: 8px; }
 .grove.g2 { transform: scaleY(-1); }
 .grove.g3 { transform: none; }
 .phen { grid-template-columns: repeat(4, 1fr); gap: 28px; }
+/* Mensajes: dos filas sin solaparse (4 + 3) y flotación suave */
+.bub { width: 380px; min-height: 270px; padding: 26px 30px; }
+.bub p { font-size: 28px; }
+.b0 { left: 140px; top: 205px; } .b1 { left: 560px; top: 205px; } .b2 { left: 980px; top: 205px; } .b3 { left: 1400px; top: 205px; }
+.b4 { left: 350px; top: 575px; } .b5 { left: 770px; top: 575px; } .b6 { left: 1190px; top: 575px; }
+@keyframes bubfloat { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(var(--fx, 6px), var(--fy, -12px)); } }
+.slide.is-active .bub { animation: bubfloat var(--fd, 6s) ease-in-out infinite; }
+.b1 { --fx: -6px; --fy: 10px; --fd: 7s; } .b2 { --fy: -14px; --fd: 5.5s; } .b3 { --fx: -8px; --fd: 6.5s; }
+.b4 { --fy: 12px; --fd: 7.5s; } .b5 { --fx: 8px; --fd: 5.8s; } .b6 { --fx: -6px; --fy: -10px; --fd: 6.8s; }
+.ph-p { font: 900 46px/1 var(--ff); color: var(--k); margin: 6px 0 10px; }
+.b0, .b1, .b2, .b3 { top: 195px; } .b4, .b5, .b6 { top: 610px; }

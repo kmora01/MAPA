@@ -28,7 +28,6 @@ rd.c9 = generate({ seed: 99, day: [138, 84, 76], night: [115, 67, 60], noise: [5
 rd.c10 = generate({ seed: 101, day: [123, 75, 74], night: [110, 66, 64], noise: [4, 3],
   mods: [(t, v, r) => { const k = Math.round(t / (v.asleep ? 30 : 20)); const s = k % 2 ? 1 : -1; v.sys += s * (5 + r() * 6); v.dia += s * (3 + r() * 3); return v; }] });
 rd.g5 = generate({ seed: 131, day: [129, 89, 80], night: [111, 73, 66], noise: [5, 4] });
-rd.cf = generate({ seed: 121, day: [139, 89, 95], night: [121, 74, 79], noise: [6, 4], hrNoise: 5 });
 rd.c11 = generate({ seed: 111, day: [151, 67, 70], night: [134, 58, 60], noise: [9, 3.5] });
 
 export const READINGS = rd;
@@ -135,14 +134,7 @@ export const CASES = [
     question: '¿A qué grupo de hipertensión pertenece?',
     options: ['Diastólica aislada', 'Sistodiastólica no divergente', 'Sistodiastólica divergente', 'Sistólica aislada'], correct: 0,
     chart: {}
-  },
-  {
-    id: 'cf', n: 3, tag: 'El motor', topic: 'Fenotipos circulatorios',
-    patient: 'Hombre de 36 años · sin tratamiento',
-    vignette: 'PA en consultorio 144/90 mmHg en dos visitas. Ejecutivo, IMC 26, sin antecedentes. TSH normal. Sin daño de órgano blanco.',
-    question: '¿Qué fenotipo circulatorio sugiere este MAPA?',
-    options: ['Cardiogénico', 'Vasorresistivo', 'Mixto', 'Rigidez arterial'], correct: 0,
-    chart: { hr: true }
   }
+
 ];
 CASES.forEach((c, i) => { c.n = i + 1; c.data = rd[c.id]; c.m = M[c.id]; });
