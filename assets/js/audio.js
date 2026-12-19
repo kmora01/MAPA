@@ -1,7 +1,7 @@
 // MAPA DECODED · audio en vivo del presentador (WebRTC, señalización por Firestore)
 // El espectador pide el audio (oferta solo-recepción) y el presentador responde con su micrófono.
 // Sin renegociar: silenciar / reanudar el micrófono es replaceTrack().
-const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 const BITRATE = 32000;
 
 // espera a que termine la recolección de candidatos (sin trickle: una sola escritura por lado)

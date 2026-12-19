@@ -81,12 +81,12 @@ async function firebaseBackend() {
     onUsers(cb) {
       return F.onSnapshot(F.collection(db, 'users'), (qs) => { const v = []; qs.forEach((d) => { const x = d.data(); v.push({ id: d.id, name: x.name || '', username: x.username || '', provider: x.provider || '', at: toMs(x.created || x.lastSeen) }); }); cb(v); }, (e) => { console.warn('users', e); cb(null, e); });
     },
-    heartbeat(name) { return F.setDoc(F.doc(db, 'presence', user.uid), { name: (name || '').slice(0, 60), at: F.serverTimestamp() }).catch(() => {}); },
+    heartbeat(name) { return F.setDoc(F.doc(db, 'presence', user.uid), { name: (name || '').slice(0, 60), at: F.serverTimestamp() }, { merge: true }).catch(() => {}); },
     // diferencia entre el reloj de este equipo y el del servidor (para el cronómetro de las votaciones)
     async clockOffset(name) {
       try {
         const t0 = Date.now(); const ref = F.doc(db, 'presence', user.uid);
-        await F.setDoc(ref, { name: (name || '').slice(0, 60), at: F.serverTimestamp() });
+        await F.setDoc(ref, { name: (name || '').slice(0, 60), at: F.serverTimestamp() }, { merge: true });
         const d = await F.getDoc(ref); const t1 = Date.now();
         const at = toMs(d.data().at); return at ? at - (t0 + t1) / 2 : 0;
       } catch (e) { return 0; }
@@ -98,9 +98,15 @@ async function firebaseBackend() {
       return F.onSnapshot(F.collection(db, 'presence'), (qs) => { const v = []; qs.forEach((d) => v.push({ id: d.id, at: toMs(d.data().at) })); cb(v); }, (e) => console.warn('presence', e));
     },
     // señalización WebRTC del audio en vivo
-    rtcPut(uid, data) { return F.setDoc(F.doc(db, 'rtc', uid), data, { merge: true }); },
-    rtcOn(uid, cb) { return F.onSnapshot(F.doc(db, 'rtc', uid), (d) => cb(d.data() || null), (e) => console.warn('rtc', e)); },
-    rtcAll(cb) { return F.onSnapshot(F.collection(db, 'rtc'), (qs) => { const v = []; qs.forEach((d) => v.push({ id: d.id, data: d.data() })); cb(v); }, (e) => console.warn('rtc', e)); }
+    // Señalización del audio con las reglas ya publicadas (sin colección nueva):
+    // la oferta del espectador va en su documento presence/{uid} (solo lo lee el presentador)
+    // y la respuesta del presentador en live/rtc-{uid}.
+    rtcPut(uid, data) {
+      if ('offer' in data) return F.setDoc(F.doc(db, 'presence', uid), { rtc: data }, { merge: true });
+      return F.setDoc(F.doc(db, 'live', 'rtc-' + uid), data, { merge: true });
+    },
+    rtcOn(uid, cb) { return F.onSnapshot(F.doc(db, 'live', 'rtc-' + uid), (d) => cb(d.data() || null), (e) => console.warn('rtc', e)); },
+    rtcAll(cb) { return F.onSnapshot(F.collection(db, 'presence'), (qs) => { const v = []; qs.forEach((d) => { const r = d.data().rtc; if (r) v.push({ id: d.id, data: r }); }); cb(v); }, (e) => console.warn('rtc', e)); }
   };
 }
 
