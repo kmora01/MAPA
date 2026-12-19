@@ -522,13 +522,28 @@ function hudPos(n) {
 
 // ---------- arranque ----------
 function layoutViewer() {
-  const land = innerWidth > innerHeight && innerHeight < 560;
-  document.body.classList.toggle('v-land', land);
-  const top = land ? 0 : ($('#vtop').offsetHeight || 0);
-  const w = land ? innerWidth * .6 : innerWidth;
-  const h = land ? innerHeight : Math.min(w * 9 / 16, (innerHeight - top) * .5);
-  document.documentElement.style.setProperty('--vh-top', top + 'px');
-  document.documentElement.style.setProperty('--vh-stage', h + 'px');
+  const W = innerWidth, H = innerHeight;
+  const wide = W > H && (W >= 900 || H < 560);
+  const caseOn = !!(deck && SLIDES[deck.cur] && SLIDES[deck.cur].poll);
+  document.body.classList.toggle('v-wide', wide);
+  document.body.classList.toggle('v-nocase', !caseOn);
+  document.body.classList.remove('v-land');
+  const top = $('#vtop').offsetHeight || 0;
+  const st = document.documentElement.style, px = (v) => Math.round(v) + 'px';
+  let vp, sh;
+  if (wide) {
+    const side = caseOn ? (W >= 900 ? Math.max(340, Math.min(440, W * .27)) : W * .4) : 0;
+    vp = { top, w: W - side, h: H - top };
+    sh = { top, left: W - (side || 380), w: side || 380 };
+  } else {
+    const h = W * 9 / 16, free = H - top;
+    vp = { top: caseOn ? top : top + Math.max(0, (free - h) / 2 - 24), w: W, h };
+    sh = { top: top + h, left: 0, w: W };
+  }
+  st.setProperty('--vh-top', px(top));
+  st.setProperty('--vh-stage', px(vp.h));
+  st.setProperty('--vp-top', px(vp.top)); st.setProperty('--vp-w', px(vp.w)); st.setProperty('--vp-h', px(vp.h));
+  st.setProperty('--sh-top', px(sh.top)); st.setProperty('--sh-left', px(sh.left)); st.setProperty('--sh-w', px(sh.w));
   deck && deck.fit();
 }
 // tocar la diapositiva: verla en grande (girada si el celular está vertical)
@@ -550,7 +565,9 @@ async function startApp() {
   if (!me.admin) {
     $('#sheet').hidden = false; $('#vtop').hidden = false; $('#v-big').hidden = false;
     $('#vtop').appendChild($('#live'));
-    if (window.ResizeObserver) new ResizeObserver(() => layoutViewer()).observe($('#vtop'));
+    $('#vtop').appendChild($('.vbar'));
+    const hint = document.createElement('p'); hint.id = 'v-hint'; hint.textContent = 'Gira el celular para ver la presentación más grande'; document.body.appendChild(hint);
+    if (window.ResizeObserver) { new ResizeObserver(() => layoutViewer()).observe($('#vtop')); new ResizeObserver(() => deck && deck.fit()).observe($('#viewport')); }
     addEventListener('resize', () => { layoutViewer(); if (document.body.classList.contains('v-big')) toggleBig(true); }); layoutViewer();
     $('#v-name').textContent = me.name; $('#v-out').onclick = () => be.logout();
     $('#v-big').onclick = () => toggleBig();
@@ -558,7 +575,7 @@ async function startApp() {
   }
   deck = createDeck({
     stage: $('#stage'), viewport: $('#viewport'), slides: SLIDES,
-    onChange: (n) => { hudPos(n); paintAll(); if (me.admin) { adminArrive(n); prPaint(n); } },
+    onChange: (n) => { hudPos(n); paintAll(); if (me.admin) { adminArrive(n); prPaint(n); } else layoutViewer(); },
     onEnter: (sl, s) => { renderQR(sl); if (s.summary) paintSummary(sl); if (s.poll) paintPoll(sl.querySelector('.poll'), s.poll); }
   });
   renderQR(); window.__deck = deck;
