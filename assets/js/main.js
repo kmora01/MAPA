@@ -119,7 +119,7 @@ function paintPoll(el, caseId) {
   el.querySelector('.poll-state').textContent = ph === 'open' ? 'Votación abierta · escanea y vota' : ph === 'closed' ? (revealed ? `Respuesta correcta: ${L[c.correct]}` : 'Votación cerrada') : 'Esperando votación…';
   el.querySelectorAll('.opt').forEach((o, i) => {
     const n = (r.counts || [])[i] || 0, pct = tot ? Math.round((n / tot) * 100) : 0;
-    o.classList.toggle('correct', i === c.correct);
+    o.classList.toggle('correct', revealed && i === c.correct);
     const bar = o.querySelector('.opt-bar i'), b = o.querySelector('.opt-n b'), em = o.querySelector('.opt-n em');
     if (+b.dataset.v !== n || +em.dataset.v !== pct) {
       const from = { n: +b.dataset.v || 0, p: +em.dataset.v || 0 };
@@ -187,7 +187,8 @@ function paintSheet() {
       <div><div class="vstate"></div><h3>Caso ${c.n}: ${c.question}</h3></div></div>
       <div class="vopts">${c.options.map((o, i) => `<button class="vopt" data-i="${i}"><i class="vfill"></i><span class="opt-l">${L[i]}</span><span>${o}</span><em></em></button>`).join('')}</div><p class="vmsg"></p></div>`;
     box.querySelectorAll('.vopt').forEach((b) => (b.onclick = () => castVote(+b.dataset.i)));
-    gsap.from(box.querySelectorAll('.vopt'), { opacity: 0, x: -20, stagger: .06, duration: .4 });
+    // entrada sin tocar la opacidad: todas las opciones deben verse idénticas
+    gsap.fromTo(box.querySelectorAll('.vopt'), { x: -24 }, { x: 0, stagger: .06, duration: .4, ease: 'power2.out', clearProps: 'transform' });
   }
   const vp = box.querySelector('.vpoll'), revealed = !!r.revealed;
   vp.classList.toggle('revealed', revealed);
@@ -195,7 +196,7 @@ function paintSheet() {
   const showRes = mine != null || !open;
   box.querySelectorAll('.vopt').forEach((b, i) => {
     b.disabled = !open || mine != null;
-    b.classList.toggle('mine', mine === i); b.classList.toggle('correct', i === c.correct);
+    b.classList.toggle('mine', mine === i); b.classList.toggle('correct', revealed && i === c.correct);
     const n = (r.counts || [])[i] || 0, pct = r.total ? Math.round((n / r.total) * 100) : 0;
     b.querySelector('em').textContent = showRes && r.total ? pct + ' %' : '';
     gsap.to(b.querySelector('.vfill'), { width: showRes ? pct + '%' : '0%', duration: .8, ease: 'power3.out' });
