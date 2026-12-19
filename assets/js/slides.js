@@ -247,59 +247,6 @@ function idacoSVG() {
   ]));
 }
 
-// ===== Portadilla · fenotipos del Dr. Dagnovar Aristizábal =====
-add({ id: 'aristizabal', bg: 'k', title: 'Fenotipos del Dr. Dagnovar Aristizábal', html: `${stripe()}
-  <div class="ar-div fill"><p class="ar-k">Hecho en Colombia · SICOR, Medellín</p>
-  <h2 class="ar-t">Los fenotipos de la hipertensión<br><span>del Dr. Dagnovar Aristizábal</span></h2>
-  <p class="ar-s">El MAPA no solo dice <b>cuánta</b> presión hay: con PAS, PAD, presión de pulso y FC también sugiere <b>por qué</b>.</p>
-  <div class="ar-steps"><span><b>1</b> Los 5 grupos de hipertensión</span><span><b>2</b> Los fenotipos circulatorios</span></div></div>` });
-
-// ===== CASO · Los 5 grupos de hipertensión (Aristizábal 2023) =====
-{ const c = C.g5, m = c.m;
-  add(caseSlide(c));
-  add({ id: 'cinco-grupos', bg: 'y', title: 'Los 5 grupos de Aristizábal', html: `${stripe()}${head('Los 5 grupos de hipertensión del Dr. Dagnovar Aristizábal', 'heart')}
-    <div class="g5 fill"><div class="g5c c"><span class="g5-k">N</span><h4>Normotensión</h4><p class="g5-d">PAS &lt; 130 y PAD &lt; 80</p><b class="g5-p">26,1 %</b><p class="g5-h">Gasto normal · distensibilidad normal</p></div><div class="g5c y"><span class="g5-k">HDA</span><h4>Diastólica aislada</h4><p class="g5-d">PAD ≥ 80 · PAS &lt; 130</p><b class="g5-p">28,2 %</b><p class="g5-h"><b>Gasto cardíaco alto</b> · distensibilidad conservada · jóvenes</p></div><div class="g5c o"><span class="g5-k">HSD-ND</span><h4>Sistodiastólica no divergente</h4><p class="g5-d">PAS ≥ 130 · PAD ≥ 80 · PP &lt; 50</p><b class="g5-p">26,8 %</b><p class="g5-h">Resistencia periférica alta · distensibilidad adecuada</p></div><div class="g5c s"><span class="g5-k">HSD-D</span><h4>Sistodiastólica divergente</h4><p class="g5-d">PAS ≥ 130 · PAD ≥ 80 · PP ≥ 50</p><b class="g5-p">16,2 %</b><p class="g5-h">Resistencia <b>más alta</b> · distensibilidad reducida</p></div><div class="g5c r"><span class="g5-k">HSA</span><h4>Sistólica aislada</h4><p class="g5-d">PAS ≥ 130 · PAD &lt; 80 · PP ≥ 50</p><b class="g5-p">2,7 %</b><p class="g5-h">Distensibilidad <b>más baja</b> · mayores (≈ 59 años)</p></div></div>
-    <div class="note-band" data-m="note">${ico('warn')}<p>Se clasifican con las medias de <b>24 h</b> del MAPA. La <b>presión de pulso de 50 mmHg</b> separa la forma divergente (arterias rígidas) de la no divergente.</p></div>
-    ${ref('Aristizábal-Ocampo D, Álvarez-Montoya D, Madrid-Muñoz C, Fallon-Giraldo S, Gallo-Villegas J. Hemodynamic profiles of arterial hypertension with ambulatory blood pressure monitoring. Hypertens Res. 2023;46:1482–92')}` });
-  add(evBars('evidencia-cinco-grupos', 'Evidencia 5 grupos', 'LA EVIDENCIA · SICOR, MEDELLÍN', 7473, `adultos sin tratamiento con MAPA de 24 h · gasto, distensibilidad y resistencia estimados con un modelo de Windkessel`, [
-    ['N · Normotensión', 26.1, 's', '26,1 %'], ['HDA · Diastólica aislada', 28.2, 'y', '28,2 %'], ['HSD-ND · No divergente', 26.8, 'o', '26,8 %'], ['HSD-D · Divergente', 16.2, 'r', '16,2 %'], ['HSA · Sistólica aislada', 2.7, 'r', '2,7 %']
-  ], 32, 'La <b>diastólica aislada es el grupo más frecuente</b>: jóvenes con <b>gasto cardíaco alto</b> y arterias distensibles.',
-  'Aristizábal-Ocampo D, Álvarez-Montoya D, Madrid-Muñoz C, Fallon-Giraldo S, Gallo-Villegas J. Hemodynamic profiles of arterial hypertension with ambulatory blood pressure monitoring. Hypertens Res. 2023;46:1482–92'));
-  add(interpSlide(c, [
-    ['PAS 24 h', `${m.h24.sys} mmHg`, 'ok'], ['PAD 24 h', `${m.h24.dia} mmHg`, 'hi'], ['Presión de pulso', `${m.pp} mmHg`, 'ok'], ['FC media 24 h', `${m.h24.hr} lpm`, 'ok']
-  ], [
-    `PAD de 24 h de <b>${m.h24.dia} mmHg</b> (≥ 80) con PAS de ${m.h24.sys} mmHg (&lt; 130) y presión de pulso de ${m.pp} mmHg.`,
-    'Es la <b>hipertensión diastólica aislada</b>, el grupo más frecuente: mujer joven, gasto cardíaco alto y arterias distensibles.',
-    'No es "hipertensión leve" para ignorar: confirma el diagnóstico, aplica cambios en el estilo de vida y vigila la progresión a la forma sistodiastólica.'
-  ]));
-}
-
-// ===== CASO · El motor (fenotipos circulatorios de Aristizábal) =====
-{ const c = C.cf, m = c.m;
-  add(caseSlide(c));
-  add({ id: 'fenotipos-circulatorios', bg: 'y', title: 'Fenotipos circulatorios', html: `${stripe()}${head('Los fenotipos circulatorios del Dr. Dagnovar Aristizábal', 'heart')}
-    <div class="phen fill">
-      ${[['N', 'Normotensión', 'Referencia', 'FC, PAD y PP normales', '', 'c'],
-        ['C1', 'Cardiogénico', 'Gasto y FC altos, arterias normales', 'FC ≈ +10 lpm · PAD normal/alta · PP normal', 'Betabloqueador', 'y'],
-        ['C2', 'Vasorresistivo', 'Resistencia vascular aumentada', 'PAD alta con FC baja · índice PAD/FC alto', 'IECA, ARA II o calcioantagonista', 'o'],
-        ['C3', 'Mixto', 'FC y PAD altas a la vez', 'Índice PAD/FC más alto · PP alta', 'Combinación de dos fármacos', 's'],
-        ['C4', 'Rigidez arterial', 'Distensibilidad arterial baja', 'PP muy alta · PAD baja · índice PP/PAD alto', 'Calcioantagonista, IECA/ARA II o tiazida', 'r']].map((r) => `<div class="ph ${r[5]}"><span class="ph-k">${r[0]}</span><h4>${r[1]}</h4><p class="ph-m">${r[2]}</p><p class="ph-s">${r[3]}</p>${r[4] ? `<p class="ph-t">${ico('pill')}${r[4]}</p>` : ''}</div>`).join('')}
-    </div>
-    <div class="note-band" data-m="note">${ico('warn')}<p>Las variables salen del propio MAPA: <b>FC, PAD y presión de pulso</b> de 24 h. El tratamiento por fenotipo es una <b>propuesta fisiopatológica</b> que aún no se ha probado en ensayos clínicos.</p></div>
-    ${ref('Aristizábal-Ocampo D, Álvarez-Montoya D, Madrid-Muñoz C, Fernández-Ruiz R, Gallo-Villegas J. Circulatory phenotypes in hypertension identified by 24-h ABPM. J Hypertens. 2026;44:100–8 · McEwen JG. Rev Acad Colomb Cienc Ex Fis Nat. 2025;49:925–7')}` });
-  add(evBars('evidencia-fenotipos', 'Evidencia fenotipos', 'LA EVIDENCIA · SICOR, MEDELLÍN (2017–2022)', 12876, `adultos sin tratamiento previo de ${num(29743)} MAPA consecutivos · ${num(9195)} hipertensos · análisis de conglomerados (K-means)`, [
-    ['C1 · Cardiogénico', 33.7, 'y', '33,7 %'], ['C2 · Vasorresistivo', 29.7, 'o', '29,7 %'], ['C3 · Mixto', 23.6, 's', '23,6 %'], ['C4 · Rigidez arterial', 13, 'r', '13,0 %']
-  ], 40, 'El fenotipo <b>cardiogénico es el más frecuente</b>. Los marcadores derivados del MAPA (gasto, resistencia y rigidez) concordaron con la <b>ecocardiografía</b> en 447 pacientes.',
-  'Aristizábal-Ocampo D, et al. J Hypertens. 2026;44:100–8 (prevalencias y validación ecocardiográfica según McEwen JG. Rev Acad Colomb Cienc Ex Fis Nat. 2025;49:925–7) · Aristizábal-Ocampo D, et al. Hypertens Res. 2023;46:1482–92'));
-  add(interpSlide(c, [
-    ['24 h', `${m.h24.sys}/${m.h24.dia} mmHg`, 'hi'], ['FC media 24 h', `${m.h24.hr} lpm`, 'hi'], ['Presión de pulso', `${m.pp} mmHg`, 'ok'], ['Descenso nocturno', `${fmt(m.dip.sys)} % · ${m.pattern}`, 'ok']
-  ], [
-    `Hipertensión sistodiastólica de 24 h con <b>FC media de ${m.h24.hr} lpm</b> y presión de pulso normal (${m.pp} mmHg).`,
-    'FC y gasto cardíaco altos con arterias distensibles: perfil <b>cardiogénico</b> (C1), el más frecuente en la cohorte de Medellín.',
-    'Descartar causas de taquicardia (tiroides, estimulantes, ansiedad, apnea). Por fisiopatología, el <b>betabloqueador</b> es una opción razonable.'
-  ]));
-}
-
 // ===== CASO · El ritmo =====
 { const c = C.c3, m = c.m;
   add(caseSlide(c));
@@ -506,12 +453,64 @@ const matrix = (treated) => `<div class="matrix" data-m="matrix">
     ['24 h', `${m.h24.sys}/${m.h24.dia} mmHg`, 'hi'], ['Presión de pulso', `${m.pp} mmHg`, 'hi'], ['Pendiente PAD/PAS', fmt(m.slope.toFixed(2)), ''], ['AASI', fmt(m.aasi.toFixed(2)), 'hi']
   ], [
     `PAS alta con PAD baja y AASI ${fmt(m.aasi.toFixed(2))}: <b>rigidez aórtica</b> (pérdida de capacitancia), no exceso de gasto ni de resistencia.`,
-    'Es el fenotipo C4 de Aristizábal: bajar la PAS a 120 arrastra la PAD por debajo de 60 mmHg.',
+    'Bajar la PAS a 120 arrastra la PAD por debajo de 60 mmHg.',
     'Metas individualizadas y descensos graduales; calcioantagonistas y diuréticos tipo tiazida funcionan bien en la HTA sistólica aislada.'
   ]));
 }
 
 // ===== Cierre =====
+// ===== Últimos casos: los fenotipos del Dr. Dagnovar Aristizábal =====
+// ===== CASO · Los 5 grupos de hipertensión (Aristizábal 2023) =====
+{ const c = C.g5, m = c.m;
+  add(caseSlide(c));
+  add({ id: 'aristizabal', bg: 'k', title: 'Fenotipos del Dr. Dagnovar Aristizábal', html: `${stripe()}
+  <div class="ar-div fill"><p class="ar-k">Hecho en Colombia · SICOR, Medellín</p>
+  <h2 class="ar-t">Los fenotipos de la hipertensión<br><span>del Dr. Dagnovar Aristizábal</span></h2>
+  <p class="ar-s">El MAPA no solo dice <b>cuánta</b> presión hay: con PAS, PAD, presión de pulso y FC también sugiere <b>por qué</b>.</p>
+  <div class="ar-steps"><span><b>1</b> Los 5 grupos de hipertensión</span><span><b>2</b> Los 4 fenotipos circulatorios</span></div></div>` });
+  add({ id: 'cinco-grupos', bg: 'y', title: 'Los 5 grupos de Aristizábal', html: `${stripe()}${head('Los 5 grupos de hipertensión del Dr. Dagnovar Aristizábal', 'heart')}
+    <div class="g5 fill"><div class="g5c c"><span class="g5-k">N</span><h4>Normotensión</h4><p class="g5-d">PAS &lt; 130 y PAD &lt; 80</p><b class="g5-p">26,1 %</b><p class="g5-h">Gasto normal · distensibilidad normal</p></div><div class="g5c y"><span class="g5-k">HDA</span><h4>Diastólica aislada</h4><p class="g5-d">PAD ≥ 80 · PAS &lt; 130</p><b class="g5-p">28,2 %</b><p class="g5-h"><b>Gasto cardíaco alto</b> · distensibilidad conservada · jóvenes</p></div><div class="g5c o"><span class="g5-k">HSD-ND</span><h4>Sistodiastólica no divergente</h4><p class="g5-d">PAS ≥ 130 · PAD ≥ 80 · PP &lt; 50</p><b class="g5-p">26,8 %</b><p class="g5-h">Resistencia periférica alta · distensibilidad adecuada</p></div><div class="g5c s"><span class="g5-k">HSD-D</span><h4>Sistodiastólica divergente</h4><p class="g5-d">PAS ≥ 130 · PAD ≥ 80 · PP ≥ 50</p><b class="g5-p">16,2 %</b><p class="g5-h">Resistencia <b>más alta</b> · distensibilidad reducida</p></div><div class="g5c r"><span class="g5-k">HSA</span><h4>Sistólica aislada</h4><p class="g5-d">PAS ≥ 130 · PAD &lt; 80 · PP ≥ 50</p><b class="g5-p">2,7 %</b><p class="g5-h">Distensibilidad <b>más baja</b> · mayores (≈ 59 años)</p></div></div>
+    <div class="note-band" data-m="note">${ico('warn')}<p>Se clasifican con las medias de <b>24 h</b> del MAPA. La <b>presión de pulso de 50 mmHg</b> separa la forma divergente (arterias rígidas) de la no divergente.</p></div>
+    ${ref('Aristizábal-Ocampo D, Álvarez-Montoya D, Madrid-Muñoz C, Fallon-Giraldo S, Gallo-Villegas J. Hemodynamic profiles of arterial hypertension with ambulatory blood pressure monitoring. Hypertens Res. 2023;46:1482–92')}` });
+  add(evBars('evidencia-cinco-grupos', 'Evidencia 5 grupos', 'LA EVIDENCIA · SICOR, MEDELLÍN', 7473, `adultos sin tratamiento con MAPA de 24 h · gasto, distensibilidad y resistencia estimados con un modelo de Windkessel`, [
+    ['N · Normotensión', 26.1, 's', '26,1 %'], ['HDA · Diastólica aislada', 28.2, 'y', '28,2 %'], ['HSD-ND · No divergente', 26.8, 'o', '26,8 %'], ['HSD-D · Divergente', 16.2, 'r', '16,2 %'], ['HSA · Sistólica aislada', 2.7, 'r', '2,7 %']
+  ], 32, 'La <b>diastólica aislada es el grupo más frecuente</b>: jóvenes con <b>gasto cardíaco alto</b> y arterias distensibles.',
+  'Aristizábal-Ocampo D, Álvarez-Montoya D, Madrid-Muñoz C, Fallon-Giraldo S, Gallo-Villegas J. Hemodynamic profiles of arterial hypertension with ambulatory blood pressure monitoring. Hypertens Res. 2023;46:1482–92'));
+  add(interpSlide(c, [
+    ['PAS 24 h', `${m.h24.sys} mmHg`, 'ok'], ['PAD 24 h', `${m.h24.dia} mmHg`, 'hi'], ['Presión de pulso', `${m.pp} mmHg`, 'ok'], ['FC media 24 h', `${m.h24.hr} lpm`, 'ok']
+  ], [
+    `PAD de 24 h de <b>${m.h24.dia} mmHg</b> (≥ 80) con PAS de ${m.h24.sys} mmHg (&lt; 130) y presión de pulso de ${m.pp} mmHg.`,
+    'Es la <b>hipertensión diastólica aislada</b>, el grupo más frecuente: mujer joven, gasto cardíaco alto y arterias distensibles.',
+    'No es "hipertensión leve" para ignorar: confirma el diagnóstico, aplica cambios en el estilo de vida y vigila la progresión a la forma sistodiastólica.'
+  ]));
+}
+
+// ===== CASO · El motor (fenotipos circulatorios de Aristizábal) =====
+{ const c = C.cf, m = c.m;
+  add(caseSlide(c));
+  add({ id: 'fenotipos-circulatorios', bg: 'y', title: 'Fenotipos circulatorios', html: `${stripe()}${head('Los 4 fenotipos circulatorios del Dr. Dagnovar Aristizábal', 'heart')}
+    <div class="phen fill">
+      ${[['C1', 'Cardiogénico', 'Gasto y FC altos, arterias normales', 'FC ≈ +10 lpm · PAD normal/alta · PP normal', 'Betabloqueador', 'y'],
+        ['C2', 'Vasorresistivo', 'Resistencia vascular aumentada', 'PAD alta con FC baja · índice PAD/FC alto', 'IECA, ARA II o calcioantagonista', 'o'],
+        ['C3', 'Mixto', 'FC y PAD altas a la vez', 'Índice PAD/FC más alto · PP alta', 'Combinación de dos fármacos', 's'],
+        ['C4', 'Rigidez arterial', 'Distensibilidad arterial baja', 'PP muy alta · PAD baja · índice PP/PAD alto', 'Calcioantagonista, IECA/ARA II o tiazida', 'r']].map((r) => `<div class="ph ${r[5]}"><span class="ph-k">${r[0]}</span><h4>${r[1]}</h4><p class="ph-m">${r[2]}</p><p class="ph-s">${r[3]}</p>${r[4] ? `<p class="ph-t">${ico('pill')}${r[4]}</p>` : ''}</div>`).join('')}
+    </div>
+    <div class="note-band" data-m="note">${ico('warn')}<p>Las variables salen del propio MAPA: <b>FC, PAD y presión de pulso</b> de 24 h. El tratamiento por fenotipo es una <b>propuesta fisiopatológica</b> que aún no se ha probado en ensayos clínicos.</p></div>
+    ${ref('Aristizábal-Ocampo D, Álvarez-Montoya D, Madrid-Muñoz C, Fernández-Ruiz R, Gallo-Villegas J. Circulatory phenotypes in hypertension identified by 24-h ABPM. J Hypertens. 2026;44:100–8 · McEwen JG. Rev Acad Colomb Cienc Ex Fis Nat. 2025;49:925–7')}` });
+  add(evBars('evidencia-fenotipos', 'Evidencia fenotipos', 'LA EVIDENCIA · SICOR, MEDELLÍN (2017–2022)', 12876, `adultos sin tratamiento previo de ${num(29743)} MAPA consecutivos · ${num(9195)} hipertensos · análisis de conglomerados (K-means)`, [
+    ['C1 · Cardiogénico', 33.7, 'y', '33,7 %'], ['C2 · Vasorresistivo', 29.7, 'o', '29,7 %'], ['C3 · Mixto', 23.6, 's', '23,6 %'], ['C4 · Rigidez arterial', 13, 'r', '13,0 %']
+  ], 40, 'El fenotipo <b>cardiogénico es el más frecuente</b>. Los marcadores derivados del MAPA (gasto, resistencia y rigidez) concordaron con la <b>ecocardiografía</b> en 447 pacientes.',
+  'Aristizábal-Ocampo D, et al. J Hypertens. 2026;44:100–8 (prevalencias y validación ecocardiográfica según McEwen JG. Rev Acad Colomb Cienc Ex Fis Nat. 2025;49:925–7) · Aristizábal-Ocampo D, et al. Hypertens Res. 2023;46:1482–92'));
+  add(interpSlide(c, [
+    ['24 h', `${m.h24.sys}/${m.h24.dia} mmHg`, 'hi'], ['FC media 24 h', `${m.h24.hr} lpm`, 'hi'], ['Presión de pulso', `${m.pp} mmHg`, 'ok'], ['Descenso nocturno', `${fmt(m.dip.sys)} % · ${m.pattern}`, 'ok']
+  ], [
+    `Hipertensión sistodiastólica de 24 h con <b>FC media de ${m.h24.hr} lpm</b> y presión de pulso normal (${m.pp} mmHg).`,
+    'FC y gasto cardíaco altos con arterias distensibles: perfil <b>cardiogénico</b> (C1), el más frecuente en la cohorte de Medellín.',
+    'Descartar causas de taquicardia (tiroides, estimulantes, ansiedad, apnea). Por fisiopatología, el <b>betabloqueador</b> es una opción razonable.'
+  ]));
+}
+
+
 const GRO = `<img class="grove g1" src="${IMG}guayacan.webp" alt=""><img class="grove g2" src="${IMG}guayacan.webp" alt=""><img class="grove g3" src="${IMG}guayacan.webp" alt="">`;
 add({ id: 'mensajes', bg: 'c', title: 'Mensajes para llevar', html: `${GRO}${leaves(18)}<h2 class="msg-h" data-m="h">MENSAJES PARA LLEVAR A LA CONSULTA</h2>
   <div class="bubbles">${[

@@ -57,22 +57,6 @@ export const CASES = [
     chart: {}
   },
   {
-    id: 'g5', n: 3, tag: 'Los 5 grupos', topic: 'Grupos de hipertensión de Aristizábal',
-    patient: 'Mujer de 34 años · sin tratamiento',
-    vignette: 'Consulta por cefalea ocasional; en el trabajo le han tomado la presión "en el límite". IMC 24, no fuma, sin antecedentes. Examen físico normal.',
-    question: '¿A qué grupo de hipertensión pertenece?',
-    options: ['Diastólica aislada', 'Sistodiastólica no divergente', 'Sistodiastólica divergente', 'Sistólica aislada'], correct: 0,
-    chart: {}
-  },
-  {
-    id: 'cf', n: 3, tag: 'El motor', topic: 'Fenotipos circulatorios',
-    patient: 'Hombre de 36 años · sin tratamiento',
-    vignette: 'PA en consultorio 144/90 mmHg en dos visitas. Ejecutivo, IMC 26, sin antecedentes. TSH normal. Sin daño de órgano blanco.',
-    question: '¿Qué fenotipo circulatorio sugiere este MAPA?',
-    options: ['Cardiogénico', 'Vasorresistivo', 'Mixto', 'Rigidez arterial'], correct: 0,
-    chart: { hr: true }
-  },
-  {
     id: 'c3', n: 3, tag: 'El ritmo', topic: 'Patrón circadiano',
     patient: 'Mujer de 49 años · diabetes tipo 2',
     vignette: 'PA en consultorio 128/78 mmHg. Microalbuminuria reciente. Duerme de 22:00 a 06:00 según el diario.',
@@ -143,6 +127,22 @@ export const CASES = [
     question: '¿Qué propiedad hemodinámica está alterada?',
     options: ['Aumento del gasto cardíaco', 'Rigidez arterial (baja distensibilidad aórtica)', 'Aumento de la resistencia arteriolar', 'Hipovolemia relativa'], correct: 1,
     chart: {}
+  },
+  {
+    id: 'g5', n: 3, tag: 'Los 5 grupos', topic: 'Grupos de hipertensión de Aristizábal',
+    patient: 'Mujer de 34 años · sin tratamiento',
+    vignette: 'Consulta por cefalea ocasional; en el trabajo le han tomado la presión "en el límite". IMC 24, no fuma, sin antecedentes. Examen físico normal.',
+    question: '¿A qué grupo de hipertensión pertenece?',
+    options: ['Diastólica aislada', 'Sistodiastólica no divergente', 'Sistodiastólica divergente', 'Sistólica aislada'], correct: 0,
+    chart: {}
+  },
+  {
+    id: 'cf', n: 3, tag: 'El motor', topic: 'Fenotipos circulatorios',
+    patient: 'Hombre de 36 años · sin tratamiento',
+    vignette: 'PA en consultorio 144/90 mmHg en dos visitas. Ejecutivo, IMC 26, sin antecedentes. TSH normal. Sin daño de órgano blanco.',
+    question: '¿Qué fenotipo circulatorio sugiere este MAPA?',
+    options: ['Cardiogénico', 'Vasorresistivo', 'Mixto', 'Rigidez arterial'], correct: 0,
+    chart: { hr: true }
   }
 ];
 CASES.forEach((c, i) => { c.n = i + 1; c.data = rd[c.id]; c.m = M[c.id]; });
