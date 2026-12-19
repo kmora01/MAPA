@@ -792,3 +792,7 @@ body.v-land #vtop { padding-right: 8px; }
 .g5-d { margin: 0; font: 600 21px/1.35 var(--ff); color: var(--r); }
 .g5-p { margin: 14px 0 10px; font: 900 64px/1 var(--ff); color: var(--k); }
 .g5-h { margin: 0; font: 500 21px/1.4 var(--ff); color: #444; }
+/* guayacanes de "Mensajes": el borde recortado de la imagen siempre hacia el borde de la pantalla */
+.grove.g1 { transform: scaleX(-1); }
+.grove.g2 { transform: scaleY(-1); }
+.grove.g3 { transform: none; }
