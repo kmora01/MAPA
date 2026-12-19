@@ -773,3 +773,22 @@ body.v-land #vtop { padding-right: 8px; }
 .gl-t { font-size: 92px; white-space: nowrap; }
 .gl-k small { display: block; margin-top: 8px; letter-spacing: .04em; text-transform: none; font: 600 18px var(--ff); color: #9a9a9a; }
 .gl-next { margin: 26px 0 92px; }
+/* Aristizábal · portadilla y 5 grupos */
+.ar-div { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; color: var(--w); }
+.ar-k { margin: 0 0 22px; font: 700 24px var(--ff); letter-spacing: .24em; text-transform: uppercase; color: var(--s); }
+.ar-t { margin: 0; font: 900 84px/1.08 var(--ff); color: var(--w); }
+.ar-t span { display: inline-block; margin-top: 10px; font-size: 64px; background: linear-gradient(90deg, var(--y), var(--o)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ar-s { max-width: 1150px; margin: 36px 0 44px; font: 500 32px/1.45 var(--ff); color: var(--c); }
+.ar-s b { color: var(--y); }
+.ar-steps { display: flex; gap: 26px; }
+.ar-steps span { display: flex; align-items: center; gap: 14px; padding: 16px 30px 16px 16px; border-radius: 999px; border: 2px solid #3a3a3a; font: 700 26px var(--ff); color: var(--w); }
+.ar-steps b { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--y); color: var(--k); font-size: 24px; }
+.g5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 22px; align-items: stretch; }
+.g5c { background: var(--w); border-radius: 22px; padding: 26px 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; border-top: 14px solid var(--c); box-shadow: 0 14px 30px rgba(0, 0, 0, .12); }
+.g5c.y { border-color: var(--y); } .g5c.o { border-color: var(--o); } .g5c.s { border-color: var(--s); } .g5c.r { border-color: var(--r); }
+.g5c.y { outline: 4px solid var(--k); outline-offset: -4px; }
+.g5-k { font: 900 22px var(--ff); letter-spacing: .08em; background: var(--k); color: var(--y); padding: 6px 14px; border-radius: 8px; }
+.g5c h4 { margin: 16px 0 6px; font: 800 30px/1.15 var(--ff); color: var(--k); }
+.g5-d { margin: 0; font: 600 21px/1.35 var(--ff); color: var(--r); }
+.g5-p { margin: 14px 0 10px; font: 900 64px/1 var(--ff); color: var(--k); }
+.g5-h { margin: 0; font: 500 21px/1.4 var(--ff); color: #444; }
