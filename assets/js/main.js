@@ -466,13 +466,15 @@ function liveBar() {
     };
     spk.onclick = () => { if (!bc.on) return toast('Primero activa el micrófono'); const v = bc.monitor(spk.classList.contains('muted')); spk.classList.toggle('muted', !v); spk.classList.toggle('on', v); };
   } else {
-    ls = createListener(be, me.uid, { onStatus: (st) => {
+    const diag = $('#lv-diag');
+    ls = createListener(be, me.uid, { onDiag: (d) => { if (diag) diag.dataset.ice = d; }, onStatus: (st) => {
+      if (diag) { diag.hidden = st === 'off'; diag.textContent = { waiting: 'Mic apagado', connecting: 'Conectando…', live: 'Audio en vivo', failed: 'Sin audio', blocked: 'Toca 🔈' }[st] || ''; diag.className = 'lv-diag ' + st; }
       spk.classList.toggle('muted', st === 'off'); spk.classList.toggle('on', st === 'live'); spk.classList.toggle('wait', st === 'waiting' || st === 'connecting');
       spk.title = { off: 'Activar audio del presentador', waiting: 'El presentador aún no ha encendido el micrófono', connecting: 'Conectando audio…', live: 'Escuchando en vivo · toca para silenciar', failed: 'No se pudo conectar el audio en esta red', blocked: 'Toca para reproducir' }[st] || '';
       if (st === 'failed') toast('No se pudo conectar el audio en esta red. Intenta con datos móviles u otra red.', 4500);
       paintHint();
     } });
-    spk.onclick = () => { ls.setWant(!ls.want, state.audio); };
+    spk.onclick = () => { if (ls.want && ls.blocked) { ls.resume(); return; } ls.setWant(!ls.want, state.audio); };
   }
 }
 function paintHint() {

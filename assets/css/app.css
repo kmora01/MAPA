@@ -900,3 +900,8 @@ body.presenter #live { right: calc(40% + 14px) !important; }
 .pr-next b { font: 700 16px var(--ff); color: var(--c); }
 @media (max-width: 900px) { body.presenter #viewport { right: 0; bottom: 50%; } #prompter { width: 100%; top: 50%; border-left: 0; border-top: 4px solid var(--y); } body.presenter #hud { left: 50%; bottom: calc(50% + 10px); } }
 body.presenter #users { right: calc(40% + 18px); }
+.lv-diag { font: 700 11px var(--ff); color: #fff; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.12); white-space: nowrap; }
+.lv-diag.live { background: rgba(63,207,106,.25); color: #8ff0ab; }
+.lv-diag.connecting, .lv-diag.waiting { color: var(--y); }
+.lv-diag.failed { background: rgba(228,73,28,.3); color: #ffb39b; }
+.lv-diag.blocked { background: var(--y); color: var(--k); animation: cdpulse 1.6s infinite; }

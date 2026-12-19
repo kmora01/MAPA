@@ -1,11 +1,17 @@
 // MAPA DECODED · audio en vivo del presentador (WebRTC, señalización por Firestore)
 // El espectador pide el audio (oferta solo-recepción) y el presentador responde con su micrófono.
 // Sin renegociar: silenciar / reanudar el micrófono es replaceTrack().
-const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+const ICE = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+  // retransmisión pública y gratuita (Open Relay) para redes que bloquean la conexión directa
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }
+];
+// 0,1 s de silencio: reproducirlo al tocar el parlante "desbloquea" el audio en Safari (iPhone)
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const BITRATE = 32000;
 
 // espera a que termine la recolección de candidatos (sin trickle: una sola escritura por lado)
-function gathered(pc, ms = 2500) {
+function gathered(pc, ms = 4000) {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
   return new Promise((res) => {
     const t = setTimeout(res, ms);
@@ -90,7 +96,7 @@ export function createBroadcaster(be, { onLevel, onPeers } = {}) {
 }
 
 // ---------- espectador ----------
-export function createListener(be, uid, { onStatus } = {}) {
+export function createListener(be, uid, { onStatus, onDiag } = {}) {
   let pc = null, sess = 0, want = false, unsub = null, retry = 0, watch = 0;
   const el = document.createElement('audio');
   el.autoplay = true; el.playsInline = true; document.body.appendChild(el);
@@ -102,10 +108,11 @@ export function createListener(be, uid, { onStatus } = {}) {
     sess = s; status('connecting');
     pc = new RTCPeerConnection({ iceServers: ICE });
     pc.addTransceiver('audio', { direction: 'recvonly' });
-    pc.ontrack = (e) => { el.srcObject = e.streams[0] || new MediaStream([e.track]); el.play().catch(() => status('blocked')); };
+    pc.ontrack = (e) => { el.removeAttribute('src'); el.srcObject = e.streams[0] || new MediaStream([e.track]); el.muted = false; el.play().then(() => { if (pc && pc.connectionState === 'connected') status('live'); }).catch(() => status('blocked')); };
+    pc.oniceconnectionstatechange = () => { onDiag && onDiag(pc ? pc.iceConnectionState : 'closed'); };
     pc.onconnectionstatechange = () => {
       const st = pc && pc.connectionState;
-      if (st === 'connected') { retry = 0; status('live'); }
+      if (st === 'connected') { retry = 0; status(el.paused ? 'blocked' : 'live'); }
       if (st === 'failed' && retry < 3) { retry++; setTimeout(() => connect(sess), 1500 * retry); }
       else if (st === 'failed') status('failed');
     };
@@ -128,6 +135,13 @@ export function createListener(be, uid, { onStatus } = {}) {
     get want() { return want; },
     // estado de la charla: { on, sess }
     update(a) { const s = a && a.on ? a.sess : 0; if (s !== sess || (!pc && want && s)) connect(s); else if (!s) { close(); sess = 0; status(want ? 'waiting' : 'off'); } },
-    setWant(v, a) { want = v; el.muted = !v; if (v) { el.play().catch(() => {}); this.update(a); } else { close(); sess = 0; status('off'); } }
+    // se llama dentro del toque del usuario: deja el elemento de audio autorizado para sonar
+    unlock() {
+      try { if (!el.srcObject) { el.src = SILENT; } el.muted = false; const p = el.play(); if (p) p.catch(() => {}); } catch (e) {}
+      try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { const ac = new AC(); ac.resume().then(() => ac.close()).catch(() => {}); } } catch (e) {}
+    },
+    get blocked() { return !!el.srcObject && el.paused; },
+    resume() { el.muted = false; return el.play().then(() => status('live')).catch(() => status('blocked')); },
+    setWant(v, a) { want = v; el.muted = !v; if (v) { this.unlock(); this.update(a); } else { close(); sess = 0; status('off'); } }
   };
 }
