@@ -829,3 +829,11 @@ body.v-land #vtop { padding-right: 8px; }
 #hud .pos { min-width: 0; color: #fff; }
 #hud .pstat { max-width: none; color: var(--c); }
 #live { background: rgba(18, 18, 18, .55); }
+
+/* IDACO: las barras se llenan durante la transición */
+.idaco-svg .id-z { transform-box: fill-box; transform-origin: left center; transform: scaleX(0); }
+.idaco-svg .id-mk { opacity: 0; }
+.slide.is-moving .idaco-svg .id-z, .slide.is-active .idaco-svg .id-z { animation: idfill .6s cubic-bezier(.3, .8, .3, 1) var(--d, 0s) forwards; }
+.slide.is-moving .idaco-svg .id-mk, .slide.is-active .idaco-svg .id-mk { animation: idmk .4s ease-out calc(var(--d, 0s) + .35s) forwards; }
+@keyframes idfill { to { transform: scaleX(1); } }
+@keyframes idmk { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

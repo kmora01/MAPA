@@ -178,12 +178,15 @@ function idacoSVG() {
   const rows = [['24 horas', [116.8, 123.9, 131.0], [74.2, 76.8, 79.4]], ['Vigilia', [121.6, 129.9, 138.2], [78.9, 82.6, 86.4]], ['Sueño', [100.9, 110.2, 119.5], [65.3, 68.1, 70.8]]];
   const W = 1700, X0 = 250, X1 = 1650, S0 = 90, S1 = 150, D0 = 55, D1 = 95;
   const xs = (v) => X0 + (v - S0) / (S1 - S0) * (X1 - X0), xd = (v) => X0 + (v - D0) / (D1 - D0) * (X1 - X0);
+  let row = 0;
   let g = `<svg class="idaco-svg" viewBox="0 0 ${W} 620" role="img" aria-label="Umbrales IDACO">`;
   const band = (y, a, f, lo, hi, lbl) => {
     const [o, n, h] = a;
     g += `<text x="20" y="${y + 30}" class="id-row">${lbl}</text>`;
-    g += `<rect class="id-z z0" x="${f(lo)}" y="${y}" width="${f(o) - f(lo)}" height="44" rx="6"/><rect class="id-z z1" x="${f(o)}" y="${y}" width="${f(n) - f(o)}" height="44"/><rect class="id-z z2" x="${f(n)}" y="${y}" width="${f(h) - f(n)}" height="44"/><rect class="id-z z3" x="${f(h)}" y="${y}" width="${f(hi) - f(h)}" height="44" rx="6"/>`;
-    a.forEach((v, i) => { g += `<g class="id-mk"><line x1="${f(v)}" x2="${f(v)}" y1="${y - 8}" y2="${y + 52}"/><text x="${f(v)}" y="${y - 14}" text-anchor="middle">${fmt(v.toFixed(1))}</text></g>`; });
+    const d = (k) => `style="--d:${(0.35 + row * 0.28 + k * 0.16).toFixed(2)}s"`;
+    g += `<rect class="id-z z0" ${d(0)} x="${f(lo)}" y="${y}" width="${f(o) - f(lo)}" height="44" rx="6"/><rect class="id-z z1" ${d(1)} x="${f(o)}" y="${y}" width="${f(n) - f(o)}" height="44"/><rect class="id-z z2" ${d(2)} x="${f(n)}" y="${y}" width="${f(h) - f(n)}" height="44"/><rect class="id-z z3" ${d(3)} x="${f(h)}" y="${y}" width="${f(hi) - f(h)}" height="44" rx="6"/>`;
+    row++;
+    a.forEach((v, i) => { g += `<g class="id-mk" ${d(i + 1)}><line x1="${f(v)}" x2="${f(v)}" y1="${y - 8}" y2="${y + 52}"/><text x="${f(v)}" y="${y - 14}" text-anchor="middle">${fmt(v.toFixed(1))}</text></g>`; });
   };
   g += `<text x="${X0}" y="36" class="id-h">PRESIÓN SISTÓLICA (mmHg)</text>`;
   rows.forEach((r, i) => band(92 + i * 82, r[1], xs, S0, S1, r[0]));
