@@ -808,3 +808,15 @@ body.v-land #vtop { padding-right: 8px; }
 .b4 { --fy: 12px; --fd: 7.5s; } .b5 { --fx: 8px; --fd: 5.8s; } .b6 { --fx: -6px; --fy: -10px; --fd: 6.8s; }
 .ph-p { font: 900 46px/1 var(--ff); color: var(--k); margin: 6px 0 10px; }
 .b0, .b1, .b2, .b3 { top: 195px; } .b4, .b5, .b6 { top: 610px; }
+/* cierre · próximamente (fondo negro) */
+.cover-t.soon { top: 150px; color: var(--w); }
+.soon .ct-1 { color: var(--c); }
+.soon .ct-2 { font-size: 168px; letter-spacing: 8px; color: var(--w); }
+.soon .ct-3 { font-size: 64px; letter-spacing: 8px; margin: 14px 0 34px; }
+.soon .ct-3 span:nth-child(odd) { color: var(--y); } .soon .ct-3 span:nth-child(even) { color: var(--o); }
+.soon-tag { display: inline-flex; align-items: center; gap: 14px; margin: 0 0 34px; padding: 12px 26px; border-radius: 999px; border: 2px solid var(--y); color: var(--y); font: 800 26px var(--ff); letter-spacing: .22em; }
+.soon-tag i { width: 14px; height: 14px; border-radius: 50%; background: var(--y); animation: lvpulse 1.6s infinite; }
+.soon-q { margin: 0 auto 40px; max-width: 1100px; font: 500 italic 40px/1.3 var(--ff); color: var(--c); }
+.soon .ct-4 { color: var(--w); } .soon .ct-4 small { color: var(--s); }
+.bg-k .rise i:nth-child(1) { background: var(--c); }
+.soon-q { max-width: 1400px; font-size: 38px; }

@@ -527,5 +527,12 @@ add({ id: 'resultados', bg: 'y', title: 'Resultados de la audiencia', summary: t
 add({ id: 'preguntas', bg: 'w', title: '¿Preguntas?', html: `<img class="flor flor-tl" data-m="flor1" src="${IMG}guayacan.webp" alt=""><img class="flor flor-br" data-m="flor2" src="${IMG}guayacan.webp" alt="">${leaves(24)}
   ${seal('seal-q floaty', 'seal')}<h1 class="q-t" data-m="title">¿PREGUNTAS?</h1><p class="q-s">Dr. Kevin Mora · MD Internista · Cardiólogo</p>` });
 
+// Cierre · próximamente
+add({ id: 'proximamente', bg: 'k', title: 'Próximamente', html: `${seal('seal-cover')}<img class="un-logo" data-m="un" src="${IMG}logo-un.webp" alt="Logo UN">
+  <div class="cover-t soon" data-m="cover-t"><p class="soon-tag"><i></i>PRÓXIMAMENTE · COMING SOON</p>
+  <p class="ct-1">Hipertensión arterial</p><h1 class="ct-2">RESISTENTE</h1><p class="ct-3"><span>D</span><span>E</span><span>C</span><span>O</span><span>D</span><span>I</span><span>F</span><span>I</span><span>C</span><span>A</span><span>D</span><span>A</span></p>
+  <p class="soon-q">¿Qué hacer cuando no tenemos toda la data que quisiéramos?</p>${DR}</div>
+  <div class="rise" data-m="rise"><i></i><i></i><i></i><i></i><i></i></div>` });
+
 export const SLIDES = S;
 export { CASES, L };
