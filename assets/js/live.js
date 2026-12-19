@@ -34,6 +34,7 @@ async function firebaseBackend() {
     if (!d) return {};
     const s = { ...d };
     if (s.poll) s.poll = { ...s.poll, endsAt: toMs(s.poll.endsAt) };
+    if (s.adminAt) s.adminAt = toMs(s.adminAt);
     return s;
   };
   let user = null;
@@ -90,6 +91,8 @@ async function firebaseBackend() {
         const at = toMs(d.data().at); return at ? at - (t0 + t1) / 2 : 0;
       } catch (e) { return 0; }
     },
+    // el presentador avisa que está conectado; si deja de avisar, los espectadores vuelven a la diapositiva 1
+    adminPing(on = true) { return F.setDoc(stateRef, { adminOn: on, adminAt: F.serverTimestamp() }, { merge: true }).catch(() => {}); },
     resetResults() { return F.updateDoc(stateRef, { results: {}, poll: { open: false, caseId: '', case: '', endsAt: F.Timestamp.fromMillis(0) }, updated: F.serverTimestamp() }); },
     onPresence(cb) {
       return F.onSnapshot(F.collection(db, 'presence'), (qs) => { const v = []; qs.forEach((d) => v.push({ id: d.id, at: toMs(d.data().at) })); cb(v); }, (e) => console.warn('presence', e));
@@ -135,6 +138,7 @@ function demoBackend() {
     async myVote(pollId) { const u = sess(); const v = get('votes-' + pollId, {}); return v[u.uid] ? v[u.uid].opt : null; },
     onVotes(pollId, cb) { return sub('votes-' + pollId, () => cb(Object.entries(get('votes-' + pollId, {})).map(([id, x]) => ({ id, ...x })))); },
     async clockOffset() { return 0; },
+    async adminPing(on = true) { const s = get('state', {}); put('state', { ...s, adminOn: on, adminAt: Date.now() }); },
     async resetResults() { const s = get('state', {}); put('state', { ...s, results: {}, poll: { open: false, caseId: '', case: '', endsAt: 0 } }); },
     onUsers(cb) { return sub('users', () => cb(Object.entries(get('users', {})).map(([id, x]) => ({ id, ...x })))); },
     async heartbeat(name) { const u = sess(); const p = get('presence', {}); p[u.uid] = { name, at: Date.now() }; put('presence', p); },

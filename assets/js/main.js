@@ -296,7 +296,7 @@ function hud() {
     prev: () => deck.go(deck.cur - 1), next: () => deck.go(deck.cur + 1), menu: () => toggleMenu(), fs,
     restart: () => { const s = SLIDES[deck.cur]; if (s.poll) openPoll(s.poll); }, close: () => closePoll(), reveal: () => reveal(),
     pause: () => pausePoll(), plus: () => addTime(10),
-    out: () => be.logout(), zoom: () => setZoom(!zoomOn), spot: () => setSpot(!spotOn),
+    out: async () => { await be.adminPing(false); be.logout(); }, zoom: () => setZoom(!zoomOn), spot: () => setSpot(!spotOn),
     users: () => toggleUsers(), pres: () => togglePresenter(),
     // borra los resultados de los ensayos: hay que pulsarlo dos veces seguidas
     reset: async () => {
@@ -510,6 +510,10 @@ function toggleBig(v) {
   $('#v-big').textContent = on ? '✕' : '⤢';
   requestAnimationFrame(() => deck && deck.fit());
 }
+// Sin el presentador conectado, todos ven la diapositiva 1
+const ADMIN_TTL = 90000;
+const adminLive = () => !!state.adminOn && !!state.adminAt && now() - state.adminAt < ADMIN_TTL;
+const viewerTarget = () => (adminLive() && Number.isInteger(state.slide) ? state.slide : 0);
 async function startApp() {
   if (started) return; started = true;
   document.body.classList.toggle('viewer', !me.admin); document.body.classList.toggle('admin', !!me.admin);
@@ -530,22 +534,27 @@ async function startApp() {
   });
   renderQR(); window.__deck = deck;
   state = await be.getState().catch(() => ({})) || {};
-  const start = Number.isInteger(state.slide) ? state.slide : 0;
+  const start = me.admin ? (Number.isInteger(state.slide) ? state.slide : 0) : viewerTarget();
   deck.go(start, { instant: true });
   if (me.admin) hud();
   liveBar();
   be.onState((s) => {
     state = s || {};
-    if (!me.admin && Number.isInteger(state.slide) && state.slide !== deck.cur) deck.go(state.slide);
+    if (!me.admin && viewerTarget() !== deck.cur) deck.go(viewerTarget());
     paintAll(); hudPos(deck.cur); liveState();
   });
   if (me.admin && state.poll && state.poll.open) { listen(state.poll.case, state.poll.caseId); if (state.poll.paused) closeT = 0; else closeT = setTimeout(() => closePoll(), Math.max(0, state.poll.endsAt - now())); }
   setInterval(tickTimers, 250);
   if (!me.admin) { be.heartbeat(me.name); setInterval(() => be.heartbeat(me.name), 60000); }
+  if (me.admin) {
+    be.adminPing(true); setInterval(() => be.adminPing(true), 20000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') be.adminPing(true); });
+    addEventListener('pagehide', () => be.adminPing(false));
+  }
   be.clockOffset(me.name).then((o) => { skew = Math.abs(o) > 1500 ? o : 0; paintAll(); });
   if (!me.admin) {
     // el celular no se queda pegado: revisa cada 3 s y al volver a la pestaña
-    const resync = (instant) => { if (Number.isInteger(state.slide) && state.slide !== deck.cur) { if (instant || deck.stuck) deck.force(state.slide); else deck.go(state.slide); } };
+    const resync = (instant) => { const t = viewerTarget(); if (t !== deck.cur) { if (instant || deck.stuck) deck.force(t); else deck.go(t); } };
     setInterval(() => resync(false), 3000);
     document.addEventListener('visibilitychange', async () => {
       if (document.visibilityState !== 'visible') return;
