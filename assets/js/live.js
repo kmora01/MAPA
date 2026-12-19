@@ -78,6 +78,16 @@ async function firebaseBackend() {
       return F.onSnapshot(F.collection(db, 'polls', pollId, 'votes'), (qs) => { const v = []; qs.forEach((d) => { const x = d.data(); v.push({ id: d.id, opt: x.opt, name: x.name, at: toMs(x.at) }); }); cb(v); }, (e) => console.warn('votes', e));
     },
     heartbeat(name) { return F.setDoc(F.doc(db, 'presence', user.uid), { name: (name || '').slice(0, 60), at: F.serverTimestamp() }).catch(() => {}); },
+    // diferencia entre el reloj de este equipo y el del servidor (para el cronómetro de las votaciones)
+    async clockOffset(name) {
+      try {
+        const t0 = Date.now(); const ref = F.doc(db, 'presence', user.uid);
+        await F.setDoc(ref, { name: (name || '').slice(0, 60), at: F.serverTimestamp() });
+        const d = await F.getDoc(ref); const t1 = Date.now();
+        const at = toMs(d.data().at); return at ? at - (t0 + t1) / 2 : 0;
+      } catch (e) { return 0; }
+    },
+    resetResults() { return F.updateDoc(stateRef, { results: {}, poll: { open: false, caseId: '', case: '', endsAt: F.Timestamp.fromMillis(0) }, updated: F.serverTimestamp() }); },
     onPresence(cb) {
       return F.onSnapshot(F.collection(db, 'presence'), (qs) => { const v = []; qs.forEach((d) => v.push({ id: d.id, at: toMs(d.data().at) })); cb(v); }, (e) => console.warn('presence', e));
     },
@@ -121,6 +131,8 @@ function demoBackend() {
     },
     async myVote(pollId) { const u = sess(); const v = get('votes-' + pollId, {}); return v[u.uid] ? v[u.uid].opt : null; },
     onVotes(pollId, cb) { return sub('votes-' + pollId, () => cb(Object.entries(get('votes-' + pollId, {})).map(([id, x]) => ({ id, ...x })))); },
+    async clockOffset() { return 0; },
+    async resetResults() { const s = get('state', {}); put('state', { ...s, results: {}, poll: { open: false, caseId: '', case: '', endsAt: 0 } }); },
     async heartbeat(name) { const u = sess(); const p = get('presence', {}); p[u.uid] = { name, at: Date.now() }; put('presence', p); },
     onPresence(cb) { return sub('presence', () => cb(Object.entries(get('presence', {})).map(([id, x]) => ({ id, at: x.at })))); },
     // un registro por espectador (como un documento de Firestore) para evitar carreras entre pestañas

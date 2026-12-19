@@ -15,7 +15,7 @@ export function createDeck({ stage, viewport, slides, onChange, onEnter }) {
     stage.appendChild(el);
     return el;
   });
-  let cur = -1, busy = false, queued = null;
+  let cur = -1, busy = false, queued = null, busyAt = 0;
 
   function fit() {
     const W = viewport.clientWidth, H = viewport.clientHeight;
@@ -77,20 +77,26 @@ export function createDeck({ stage, viewport, slides, onChange, onEnter }) {
   }
 
   let far = -1;
+  // si una transición quedó a medias (p. ej. Safari en segundo plano), salta directo sin animación
+  function force(n) {
+    gsap.killTweensOf(els); els.forEach((e) => { gsap.killTweensOf(e.querySelectorAll('*')); gsap.set([e, ...e.children], { clearProps: 'all' }); });
+    busy = false; far = -1; queued = null; show(n);
+  }
   function go(n, opt = {}) {
     n = Math.max(0, Math.min(slides.length - 1, n));
     if (n === cur) return;
+    if (busy && Date.now() - busyAt > 4000) { force(n); return; }
     if (busy) { queued = n; return; }
     if (cur < 0 || opt.instant || reduce || Math.abs(n - cur) > 6) {
       if (cur >= 0 && !opt.instant) {
-        if (far === n) return; far = n; busy = true;
+        if (far === n) return; far = n; busy = true; busyAt = Date.now();
         const a = els[cur];
         gsap.to(a, { opacity: 0, duration: .3, onComplete: () => { gsap.set(a, { clearProps: 'opacity' }); busy = false; far = -1; show(n); gsap.fromTo(els[n], { opacity: 0 }, { opacity: 1, duration: .45, clearProps: 'opacity' }); if (queued !== null && queued !== n) { const q = queued; queued = null; go(q); } else queued = null; } });
         setBg(n, .6); return;
       }
       show(n); return;
     }
-    busy = true;
+    busy = true; busyAt = Date.now();
     const a = els[cur], b = els[n], dir = n > cur ? 1 : -1;
     b.classList.add('is-moving');
     a.querySelectorAll('.floaty').forEach((f) => stopFloat(f, gsap));
@@ -140,5 +146,5 @@ export function createDeck({ stage, viewport, slides, onChange, onEnter }) {
     T.add(() => enter(b, morphed), .3);
   }
 
-  return { go, get cur() { return cur; }, els, fit, get N() { return slides.length; } };
+  return { go, force, get stuck() { return busy && Date.now() - busyAt > 4000; }, get cur() { return cur; }, els, fit, get N() { return slides.length; } };
 }

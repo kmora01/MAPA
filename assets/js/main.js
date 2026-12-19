@@ -12,7 +12,8 @@ const POLL_S = 60;
 const CASE = Object.fromEntries(CASES.map((c) => [c.id, c]));
 const toast = (t, ms = 2600) => { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (el.hidden = true), ms); };
 
-let be, me = null, deck = null, state = {}, started = false;
+let be, me = null, deck = null, state = {}, started = false, skew = 0;
+const now = () => Date.now() + skew; // hora del servidor
 
 // ---------- QR ----------
 function renderQR(root = document) {
@@ -64,7 +65,7 @@ function authUI() {
 function resultOf(caseId) { return (state.results || {})[caseId] || null; }
 function pollPhase(caseId) {
   const p = state.poll;
-  if (p && p.case === caseId && p.open && Date.now() < p.endsAt) return 'open';
+  if (p && p.case === caseId && p.open && now() < p.endsAt) return 'open';
   const r = resultOf(caseId);
   if (r) return 'closed';
   return 'idle';
@@ -101,16 +102,17 @@ function paintPoll(el, caseId) {
   if (revealed && !el._rev) { el._rev = true; const k = el.querySelectorAll('.opt')[c.correct]; gsap.fromTo(k, { scale: .96 }, { scale: 1, duration: .8, ease: 'elastic.out(1, .4)' }); }
   if (!revealed) el._rev = false;
 }
+function pollLeft(p) { return p.paused ? (p.left || 0) / 1000 : Math.max(0, (p.endsAt - now()) / 1000); }
 function tickTimers() {
   const p = state.poll;
   document.querySelectorAll('.timer').forEach((t) => {
     const caseId = t.dataset.case || (t.closest('[data-case]') || {}).dataset?.case;
-    let left = 0;
-    if (p && p.case === caseId && p.open) left = Math.max(0, (p.endsAt - Date.now()) / 1000);
-    const shown = Math.min(POLL_S, Math.ceil(left));
-    t.querySelector('.t-num').textContent = p && p.case === caseId && p.open ? shown : (resultOf(caseId) ? '✓' : POLL_S);
+    const live = p && p.case === caseId && p.open;
+    const left = live ? pollLeft(p) : 0;
+    t.querySelector('.t-num').textContent = live ? (p.paused ? '❚❚' : Math.ceil(left)) : (resultOf(caseId) ? '✓' : POLL_S);
     t.querySelector('.t-fg').style.strokeDashoffset = (276.46 * (1 - Math.min(1, left / POLL_S))).toFixed(1);
-    t.classList.toggle('low', left > 0 && left < 10);
+    t.classList.toggle('low', !!live && !p.paused && left > 0 && left < 10);
+    t.classList.toggle('paused', !!(live && p.paused));
   });
 }
 function paintSummary(sl) {
@@ -164,7 +166,7 @@ function paintSheet() {
 }
 async function castVote(i) {
   const p = state.poll; const s = SLIDES[deck.cur];
-  if (!p || !s.poll || p.case !== s.poll || !p.open || Date.now() > p.endsAt) { toast('La votación está cerrada'); return; }
+  if (!p || !s.poll || p.case !== s.poll || !p.open || now() > p.endsAt) { toast('La votación está cerrada'); return; }
   if (voted[p.caseId] != null) return;
   voted[p.caseId] = i; localStorage.setItem('mapa-voted', JSON.stringify(voted)); paintSheet();
   try { await be.vote(p.caseId, i, me.name); toast('¡Voto registrado!'); if (navigator.vibrate) navigator.vibrate(30); }
@@ -195,15 +197,29 @@ function listen(caseId, pollId) {
 }
 async function openPoll(caseId) {
   const pollId = `${caseId}-${Date.now().toString(36)}`;
-  const endsAt = Date.now() + POLL_S * 1000 + 1500;
+  const endsAt = now() + POLL_S * 1000 + 1500;
   const res = { pollId, counts: CASE[caseId].options.map(() => 0), total: 0, revealed: false };
   state.poll = { caseId: pollId, case: caseId, open: true, endsAt };
   state.results = { ...(state.results || {}), [caseId]: res };
   await be.setState({ poll: state.poll, results: { [caseId]: res } });
   listen(caseId, pollId);
-  clearTimeout(closeT); closeT = setTimeout(() => closePoll(), endsAt - Date.now() + 300);
+  clearTimeout(closeT); closeT = setTimeout(() => closePoll(), endsAt - now() + 300);
   paintAll(); toast(`Votación abierta · caso ${CASE[caseId].n}`);
 }
+// pausar el cronómetro (se sigue pudiendo votar) y sumar 10 segundos
+const FAR = 3600 * 1000;
+async function pausePoll() {
+  const p = state.poll; if (!p || !p.open) return;
+  if (p.paused) { const endsAt = now() + (p.left || 0); state.poll = { ...p, paused: false, left: 0, endsAt }; toast('Cronómetro reanudado'); }
+  else { state.poll = { ...p, paused: true, left: Math.max(0, p.endsAt - now()), endsAt: now() + FAR }; toast('Cronómetro en pausa · la votación sigue abierta'); }
+  armClose(); await be.setState({ poll: state.poll }); paintAll(); hudPos(deck.cur);
+}
+async function addTime(sec = 10) {
+  const p = state.poll; if (!p || !p.open) return toast('No hay votación abierta');
+  state.poll = p.paused ? { ...p, left: (p.left || 0) + sec * 1000 } : { ...p, endsAt: p.endsAt + sec * 1000 };
+  armClose(); await be.setState({ poll: state.poll }); paintAll(); toast(`+${sec} segundos`);
+}
+function armClose() { clearTimeout(closeT); const p = state.poll; if (p && p.open && !p.paused) closeT = setTimeout(() => closePoll(), Math.max(0, p.endsAt - now()) + 300); }
 async function closePoll() {
   clearTimeout(closeT);
   const p = state.poll; if (!p || !p.open) return;
@@ -225,7 +241,8 @@ function adminArrive(n) {
   const p = state.poll;
   if (p && p.open && (!s.poll || p.case !== s.poll)) closePoll();
   be.setState({ slide: n }).catch((e) => toast('Sin conexión con el servidor'));
-  if (s.poll && !resultOf(s.poll)) openPoll(s.poll);
+  const prev = s.poll && resultOf(s.poll);
+  if (s.poll && (!prev || (!prev.total && !prev.revealed && !(p && p.open && p.case === s.poll)))) openPoll(s.poll);
   else if (s.poll && p && p.case === s.poll) listen(s.poll, p.caseId);
 }
 
@@ -240,7 +257,16 @@ function hud() {
   const act = {
     prev: () => deck.go(deck.cur - 1), next: () => deck.go(deck.cur + 1), menu: () => toggleMenu(), fs,
     restart: () => { const s = SLIDES[deck.cur]; if (s.poll) openPoll(s.poll); }, close: () => closePoll(), reveal: () => reveal(),
-    out: () => be.logout(), zoom: () => setZoom(!zoomOn), spot: () => setSpot(!spotOn)
+    pause: () => pausePoll(), plus: () => addTime(10),
+    out: () => be.logout(), zoom: () => setZoom(!zoomOn), spot: () => setSpot(!spotOn),
+    // borra los resultados de los ensayos: hay que pulsarlo dos veces seguidas
+    reset: async () => {
+      if (!act._arm) { act._arm = true; setTimeout(() => (act._arm = false), 3500); toast('Pulsa otra vez para borrar TODAS las votaciones'); return; }
+      act._arm = false; clearTimeout(closeT); unVotes && unVotes(); unVotes = null;
+      state.results = {}; state.poll = null;
+      try { await be.resetResults(); toast('Votaciones reiniciadas: cada caso abrirá su votación al llegar'); } catch (e) { toast('No se pudo reiniciar'); }
+      paintAll(); hudPos(deck.cur); const s = SLIDES[deck.cur]; if (s.poll) openPoll(s.poll);
+    }
   };
   // lupa: acerca la diapositiva alrededor del cursor
   const zoomer = $('#zoomer'), spot = $('#spot');
@@ -272,6 +298,7 @@ function hud() {
     else if (k === 'z' || k === 'Z') act.zoom(); else if (k === 'l' || k === 'L') act.spot();
     else if (k === 'f' || k === 'F') fs();
     else if (k === 'v' || k === 'V') act.restart(); else if (k === 'x' || k === 'X') act.close(); else if (k === 'r' || k === 'R') act.reveal();
+    else if (k === 'p' || k === 'P') act.pause(); else if (k === '+' || k === '=') act.plus();
   });
   let ty = null, tx = null;
   addEventListener('touchstart', (e) => { ty = e.touches[0].clientY; tx = e.touches[0].clientX; }, { passive: true });
@@ -332,7 +359,7 @@ function hudPos(n) {
   if (!me || !me.admin) return;
   const s = SLIDES[n], p = state.poll;
   $('#hud .pos').innerHTML = `<b>${n + 1}</b> / ${SLIDES.length} · ${s.title}`;
-  $('#hud .pstat').textContent = s.poll ? (p && p.case === s.poll && p.open ? 'Votación abierta' : resultOf(s.poll) ? `${resultOf(s.poll).total} votos` : 'Sin votación') : '';
+  $('#hud .pstat').textContent = s.poll ? (p && p.case === s.poll && p.open ? (p.paused ? 'Votación abierta · en pausa' : 'Votación abierta') : resultOf(s.poll) ? `${resultOf(s.poll).total} votos` : 'Sin votación') : '';
   document.querySelectorAll('#hud .pc').forEach((b) => (b.hidden = !s.poll));
 }
 
@@ -384,9 +411,20 @@ async function startApp() {
     if (!me.admin && Number.isInteger(state.slide) && state.slide !== deck.cur) deck.go(state.slide);
     paintAll(); hudPos(deck.cur); liveState();
   });
-  if (me.admin && state.poll && state.poll.open) { listen(state.poll.case, state.poll.caseId); closeT = setTimeout(() => closePoll(), Math.max(0, state.poll.endsAt - Date.now())); }
+  if (me.admin && state.poll && state.poll.open) { listen(state.poll.case, state.poll.caseId); if (state.poll.paused) closeT = 0; else closeT = setTimeout(() => closePoll(), Math.max(0, state.poll.endsAt - now())); }
   setInterval(tickTimers, 250);
   if (!me.admin) { be.heartbeat(me.name); setInterval(() => be.heartbeat(me.name), 60000); }
+  be.clockOffset(me.name).then((o) => { skew = Math.abs(o) > 1500 ? o : 0; paintAll(); });
+  if (!me.admin) {
+    // el celular no se queda pegado: revisa cada 3 s y al volver a la pestaña
+    const resync = (instant) => { if (Number.isInteger(state.slide) && state.slide !== deck.cur) { if (instant || deck.stuck) deck.force(state.slide); else deck.go(state.slide); } };
+    setInterval(() => resync(false), 3000);
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState !== 'visible') return;
+      try { state = (await be.getState()) || state; } catch (e) {}
+      resync(true); paintAll(); liveState();
+    });
+  }
 }
 
 (async function boot() {
