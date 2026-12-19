@@ -4,6 +4,7 @@ import { createDeck } from './deck.js';
 import { createBackend, errText } from './live.js';
 import { voteLeaf, initialsOf } from './effects.js';
 import { createBroadcaster, createListener } from './audio.js';
+import { createRelayBroadcaster, createRelayListener } from './relay.js';
 import { NOTES } from './notes.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -457,23 +458,49 @@ function liveBar() {
     be.onPresence((p) => { pres = p; count(); }); setInterval(count, 9000);
     mic.hidden = false;
     spk.title = 'Escucharte a ti mismo (usa audífonos)';
-    bc = createBroadcaster(be, { onLevel: (v) => mic.style.setProperty('--lv', Math.min(1.6, v * 3).toFixed(2)) });
+    const onLevel = (v) => mic.style.setProperty('--lv', Math.min(1.6, v * 3).toFixed(2));
+    // principal: retransmisión por Realtime Database (funciona en cualquier red); respaldo: WebRTC directo
+    const BC = { relay: createRelayBroadcaster(be, { onLevel }), rtc: createBroadcaster(be, { onLevel }) };
+    let relayOK = null; bc = BC.relay;
     if (state.audio && state.audio.on) be.setState({ audio: { on: false, sess: 0 } }).catch(() => {});
     mic.onclick = async () => {
       if (bc.on) { await bc.stop(); mic.classList.remove('on'); spk.classList.add('muted'); spk.classList.remove('on'); toast('Micrófono apagado'); return; }
-      try { await bc.start(); mic.classList.add('on'); toast('🎙 Estás al aire: los espectadores que activen el parlante te escuchan'); }
-      catch (e) { console.warn(e); toast('No se pudo usar el micrófono: revisa el permiso del navegador', 4000); }
+      try {
+        if (relayOK === null) { toast('Conectando el audio…'); relayOK = await be.relayCheck(); }
+        bc = relayOK ? BC.relay : BC.rtc;
+        await bc.start(); mic.classList.add('on');
+        toast(relayOK ? '🎙 Estás al aire: los espectadores que activen el parlante te escuchan' : '🎙 Al aire en modo directo: falta activar Realtime Database en Firebase y puede no llegar a todas las redes', relayOK ? 2600 : 6000);
+      } catch (e) { console.warn(e); toast('No se pudo usar el micrófono: revisa el permiso del navegador', 4000); }
     };
     spk.onclick = () => { if (!bc.on) return toast('Primero activa el micrófono'); const v = bc.monitor(spk.classList.contains('muted')); spk.classList.toggle('muted', !v); spk.classList.toggle('on', v); };
   } else {
     const diag = $('#lv-diag');
-    ls = createListener(be, me.uid, { onDiag: (d) => { if (diag) diag.dataset.ice = d; }, onStatus: (st) => {
+    const onStatus = (st) => {
       if (diag) { diag.hidden = st === 'off'; diag.textContent = { waiting: 'Mic apagado', connecting: 'Conectando…', live: 'Audio en vivo', failed: 'Sin audio', blocked: 'Toca 🔈' }[st] || ''; diag.className = 'lv-diag ' + st; }
       spk.classList.toggle('muted', st === 'off'); spk.classList.toggle('on', st === 'live'); spk.classList.toggle('wait', st === 'waiting' || st === 'connecting');
       spk.title = { off: 'Activar audio del presentador', waiting: 'El presentador aún no ha encendido el micrófono', connecting: 'Conectando audio…', live: 'Escuchando en vivo · toca para silenciar', failed: 'No se pudo conectar el audio en esta red', blocked: 'Toca para reproducir' }[st] || '';
       if (st === 'failed') toast('No se pudo conectar el audio en esta red. Intenta con datos móviles u otra red.', 4500);
       paintHint();
-    } });
+    };
+    const LS = { relay: createRelayListener(be, { onStatus }), rtc: createListener(be, me.uid, { onStatus, onDiag: (d) => { if (diag) diag.dataset.ice = d; } }) };
+    const pick = (a) => (a && a.mode === 'rtc' ? 'rtc' : 'relay');
+    let mode = null, want = false;
+    ls = {
+      get want() { return want; },
+      get blocked() { return !!mode && LS[mode].blocked; },
+      resume() { return mode ? LS[mode].resume() : Promise.resolve(); },
+      setWant(v, a) {
+        want = v;
+        if (!v) { ['relay', 'rtc'].forEach((k) => LS[k].want && LS[k].setWant(false)); mode = null; onStatus('off'); return; }
+        mode = pick(a); LS[mode].setWant(true, a);
+      },
+      update(a) {
+        if (!want) return;
+        const m = pick(a);
+        if (a && a.on && m !== mode) { if (mode && LS[mode].want) LS[mode].setWant(false); mode = m; LS[m].setWant(true, a); }
+        else if (mode) LS[mode].update(a);
+      }
+    };
     spk.onclick = () => { if (ls.want && ls.blocked) { ls.resume(); return; } ls.setWant(!ls.want, state.audio); };
   }
 }

@@ -28,6 +28,17 @@ async function firebaseBackend() {
   const auth = F.getAuth(app);
   await F.setPersistence(auth, F.browserLocalPersistence).catch(() => {});
   const db = F.getFirestore(app);
+  // ?emu = pruebas locales contra los emuladores de Firebase (no afecta el sitio publicado)
+  const EMU = new URLSearchParams(location.search).has('emu') && ['localhost', '127.0.0.1'].includes(location.hostname);
+  if (EMU) { F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); F.connectFirestoreEmulator(db, '127.0.0.1', 8080); }
+  // Realtime Database solo para el audio en vivo (se abre al usarlo)
+  let rdb = null;
+  const RDB = () => {
+    if (rdb) return rdb;
+    rdb = F.getDatabase(app);
+    if (EMU) F.connectDatabaseEmulator(rdb, '127.0.0.1', 9000);
+    return rdb;
+  };
   const stateRef = F.doc(db, 'live', 'state');
   const toMs = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : v || 0);
   const norm = (d) => {
@@ -105,6 +116,15 @@ async function firebaseBackend() {
       if ('offer' in data) return F.setDoc(F.doc(db, 'presence', uid), { rtc: data }, { merge: true });
       return F.setDoc(F.doc(db, 'live', 'rtc-' + uid), data, { merge: true });
     },
+    // audio por retransmisión: anillo de 12 trozos en audio/c/{n}
+    relayCheck(ms = 7000) { return Promise.race([F.dbSet(F.dbRef(RDB(), 'audio/ping'), Date.now()).then(() => true), new Promise((r) => setTimeout(() => r(false), ms))]).catch(() => false); },
+    relayPush(c) { return F.dbSet(F.dbRef(RDB(), 'audio/c/' + (c.s % 12)), c); },
+    relayOn(cb, onErr) {
+      const r = F.dbRef(RDB(), 'audio/c');
+      const f = (snap) => { const v = snap.val(); if (v) cb(v); };
+      const u1 = F.onChildAdded(r, f, onErr), u2 = F.onChildChanged(r, f, onErr);
+      return () => { u1(); u2(); };
+    },
     rtcOn(uid, cb) { return F.onSnapshot(F.doc(db, 'live', 'rtc-' + uid), (d) => cb(d.data() || null), (e) => console.warn('rtc', e)); },
     rtcAll(cb) { return F.onSnapshot(F.collection(db, 'presence'), (qs) => { const v = []; qs.forEach((d) => { const r = d.data().rtc; if (r) v.push({ id: d.id, data: r }); }); cb(v); }, (e) => console.warn('rtc', e)); }
   };
@@ -149,6 +169,9 @@ function demoBackend() {
     onUsers(cb) { return sub('users', () => cb(Object.entries(get('users', {})).map(([id, x]) => ({ id, ...x })))); },
     async heartbeat(name) { const u = sess(); const p = get('presence', {}); p[u.uid] = { name, at: Date.now() }; put('presence', p); },
     onPresence(cb) { return sub('presence', () => cb(Object.entries(get('presence', {})).map(([id, x]) => ({ id, at: x.at })))); },
+    async relayCheck() { return !new URLSearchParams(location.search).has('norelay'); },
+    async relayPush(c) { bc.postMessage({ relay: c }); },
+    relayOn(cb) { const h = (e) => { if (e.data && e.data.relay) cb(e.data.relay); }; bc.addEventListener('message', h); return () => bc.removeEventListener('message', h); },
     // un registro por espectador (como un documento de Firestore) para evitar carreras entre pestañas
     async rtcPut(uid, data) { const k = 'rtc-' + uid; put(k, { ...get(k, {}), ...data }, 'rtc*'); },
     rtcOn(uid, cb) { return sub('rtc-' + uid, () => cb(get('rtc-' + uid, null))); },

@@ -4,6 +4,7 @@ export const firebaseConfig = {
   apiKey: 'AIzaSyC_pX3w-MHDaRmaH0bx22oXVeP6ySNt6Ko',
   authDomain: 'mapa-decoded.firebaseapp.com',
   projectId: 'mapa-decoded',
+  databaseURL: 'https://mapa-decoded-default-rtdb.firebaseio.com',
   storageBucket: 'mapa-decoded.firebasestorage.app',
   messagingSenderId: '866156301787',
   appId: '1:866156301787:web:6943daab521934daf96bfe'

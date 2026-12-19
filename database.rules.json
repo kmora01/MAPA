@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "audio": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email == 'kevinmb01@mapa-decoded.app'"
+    }
+  }
+}

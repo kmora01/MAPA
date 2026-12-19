@@ -73,7 +73,7 @@ export function createBroadcaster(be, { onLevel, onPeers } = {}) {
       track = stream.getAudioTracks()[0];
       ac = meter();
       sess = Date.now();
-      await be.setState({ audio: { on: true, sess } });
+      await be.setState({ audio: { on: true, sess, mode: 'rtc' } });
       unsub = be.rtcAll((list) => list.forEach(({ id, data }) => { if (data.offer && data.sess === sess && !data.answer) answer(id, data); }));
     },
     async stop() {
